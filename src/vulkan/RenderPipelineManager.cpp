@@ -15,14 +15,11 @@ bool RenderPipelineManager::initialize(VkDevice logicalDevice) {
 
 VkShaderModule RenderPipelineManager::compileAndLoadShader(
     const std::string& shaderPath, VkShaderStageFlagBits stage) {
-    (void)stage; // The stage is specified when the shader is attached to a pipeline.
-
     if (device == VK_NULL_HANDLE) {
         std::cerr << "Cannot load shader before initializing RenderPipelineManager.\n";
         return VK_NULL_HANDLE;
     }
 
-    // Vulkan shader modules require SPIR-V binary, not GLSL source text.
     std::ifstream shaderFile(shaderPath, std::ios::ate | std::ios::binary);
     if (!shaderFile) {
         std::cerr << "Could not open SPIR-V shader: " << shaderPath << '\n';
@@ -30,7 +27,7 @@ VkShaderModule RenderPipelineManager::compileAndLoadShader(
     }
 
     const std::streamsize fileSize = shaderFile.tellg();
-    if (fileSize <= 0 || fileSize % 4 != 0) {
+    if (fileSize < 4 || fileSize % 4 != 0) {
         std::cerr << "Invalid SPIR-V shader size: " << shaderPath << '\n';
         return VK_NULL_HANDLE;
     }
@@ -39,6 +36,10 @@ VkShaderModule RenderPipelineManager::compileAndLoadShader(
     shaderFile.seekg(0);
     if (!shaderFile.read(reinterpret_cast<char*>(code.data()), fileSize)) {
         std::cerr << "Failed to read SPIR-V shader: " << shaderPath << '\n';
+        return VK_NULL_HANDLE;
+    }
+    if (code.front() != 0x07230203u) {
+        std::cerr << "Shader does not have the SPIR-V magic number: " << shaderPath << '\n';
         return VK_NULL_HANDLE;
     }
 
@@ -50,8 +51,17 @@ VkShaderModule RenderPipelineManager::compileAndLoadShader(
     VkShaderModule shaderModule = VK_NULL_HANDLE;
     const VkResult result = vkCreateShaderModule(device, &createInfo, nullptr, &shaderModule);
     if (result != VK_SUCCESS) {
-        std::cerr << "vkCreateShaderModule failed: " << result << '\n';
+        std::cerr << "vkCreateShaderModule failed for " << shaderPath << ": " << result << '\n';
         return VK_NULL_HANDLE;
+    }
+
+    VkShaderModule* ownedModule = nullptr;
+    if (stage == VK_SHADER_STAGE_VERTEX_BIT) ownedModule = &vertexShaderModule;
+    else if (stage == VK_SHADER_STAGE_FRAGMENT_BIT) ownedModule = &fragmentShaderModule;
+
+    if (ownedModule) {
+        if (*ownedModule != VK_NULL_HANDLE) vkDestroyShaderModule(device, *ownedModule, nullptr);
+        *ownedModule = shaderModule;
     }
     return shaderModule;
 }
@@ -59,10 +69,32 @@ VkShaderModule RenderPipelineManager::compileAndLoadShader(
 VkPipelineLayout RenderPipelineManager::createPipelineLayout(
     const std::vector<VkDescriptorSetLayout>& descriptorSetLayouts,
     uint32_t pushConstantRangeCount) {
-    (void)descriptorSetLayouts;
-    (void)pushConstantRangeCount;
-    std::cerr << "Pipeline layout creation is not implemented yet.\n";
-    return VK_NULL_HANDLE;
+    if (device == VK_NULL_HANDLE) {
+        std::cerr << "Cannot create a pipeline layout before initialization.\n";
+        return VK_NULL_HANDLE;
+    }
+    // This API currently accepts only the count, not the actual range
+    // descriptions. Refuse unsupported requests instead of silently ignoring them.
+    if (pushConstantRangeCount != 0) {
+        std::cerr << "Push-constant ranges need explicit descriptions; none are configured yet.\n";
+        return VK_NULL_HANDLE;
+    }
+
+    VkPipelineLayoutCreateInfo layoutInfo{};
+    layoutInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
+    layoutInfo.setLayoutCount = static_cast<uint32_t>(descriptorSetLayouts.size());
+    layoutInfo.pSetLayouts = descriptorSetLayouts.empty() ? nullptr : descriptorSetLayouts.data();
+
+    VkPipelineLayout newLayout = VK_NULL_HANDLE;
+    const VkResult result = vkCreatePipelineLayout(device, &layoutInfo, nullptr, &newLayout);
+    if (result != VK_SUCCESS) {
+        std::cerr << "vkCreatePipelineLayout failed: " << result << '\n';
+        return VK_NULL_HANDLE;
+    }
+
+    if (pipelineLayout != VK_NULL_HANDLE) vkDestroyPipelineLayout(device, pipelineLayout, nullptr);
+    pipelineLayout = newLayout;
+    return pipelineLayout;
 }
 
 VkPipeline RenderPipelineManager::createRenderPipeline(
@@ -72,30 +104,113 @@ VkPipeline RenderPipelineManager::createRenderPipeline(
     VkRenderPass renderPass,
     uint32_t width,
     uint32_t height) {
-    (void)requestedLayout;
-    (void)vertexShader;
-    (void)fragmentShader;
-    (void)renderPass;
-    (void)width;
-    (void)height;
-    std::cerr << "Graphics pipeline creation is not implemented yet.\n";
-    return VK_NULL_HANDLE;
+    if (device == VK_NULL_HANDLE || requestedLayout == VK_NULL_HANDLE ||
+        vertexShader == VK_NULL_HANDLE || fragmentShader == VK_NULL_HANDLE ||
+        renderPass == VK_NULL_HANDLE || width == 0 || height == 0) {
+        std::cerr << "Graphics pipeline creation requires valid shaders, layout, render pass, and extent.\n";
+        return VK_NULL_HANDLE;
+    }
+
+    VkPipelineShaderStageCreateInfo shaderStages[2]{};
+    shaderStages[0].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+    shaderStages[0].stage = VK_SHADER_STAGE_VERTEX_BIT;
+    shaderStages[0].module = vertexShader;
+    shaderStages[0].pName = "main";
+    shaderStages[1].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+    shaderStages[1].stage = VK_SHADER_STAGE_FRAGMENT_BIT;
+    shaderStages[1].module = fragmentShader;
+    shaderStages[1].pName = "main";
+
+    VkPipelineVertexInputStateCreateInfo vertexInput{};
+    vertexInput.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
+
+    VkPipelineInputAssemblyStateCreateInfo inputAssembly{};
+    inputAssembly.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
+    inputAssembly.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+    inputAssembly.primitiveRestartEnable = VK_FALSE;
+
+    VkViewport viewport{};
+    viewport.width = static_cast<float>(width);
+    viewport.height = static_cast<float>(height);
+    viewport.minDepth = 0.0f;
+    viewport.maxDepth = 1.0f;
+    VkRect2D scissor{{0, 0}, {width, height}};
+
+    VkPipelineViewportStateCreateInfo viewportState{};
+    viewportState.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
+    viewportState.viewportCount = 1;
+    viewportState.scissorCount = 1;
+
+    VkPipelineRasterizationStateCreateInfo rasterizer{};
+    rasterizer.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
+    rasterizer.depthClampEnable = VK_FALSE;
+    rasterizer.rasterizerDiscardEnable = VK_FALSE;
+    rasterizer.polygonMode = VK_POLYGON_MODE_FILL;
+    rasterizer.cullMode = VK_CULL_MODE_NONE;
+    rasterizer.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE;
+    rasterizer.depthBiasEnable = VK_FALSE;
+    rasterizer.lineWidth = 1.0f;
+
+    VkPipelineMultisampleStateCreateInfo multisampling{};
+    multisampling.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
+    multisampling.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
+    multisampling.sampleShadingEnable = VK_FALSE;
+
+    VkPipelineColorBlendAttachmentState colorBlendAttachment{};
+    colorBlendAttachment.colorWriteMask = VK_COLOR_COMPONENT_R_BIT |
+        VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
+    colorBlendAttachment.blendEnable = VK_FALSE;
+
+    VkPipelineColorBlendStateCreateInfo colorBlending{};
+    colorBlending.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
+    colorBlending.logicOpEnable = VK_FALSE;
+    colorBlending.attachmentCount = 1;
+    colorBlending.pAttachments = &colorBlendAttachment;
+
+    const VkDynamicState dynamicStates[] = {
+        VK_DYNAMIC_STATE_VIEWPORT,
+        VK_DYNAMIC_STATE_SCISSOR
+    };
+    VkPipelineDynamicStateCreateInfo dynamicState{};
+    dynamicState.sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO;
+    dynamicState.dynamicStateCount = 2;
+    dynamicState.pDynamicStates = dynamicStates;
+
+    VkGraphicsPipelineCreateInfo pipelineInfo{};
+    pipelineInfo.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
+    pipelineInfo.stageCount = 2;
+    pipelineInfo.pStages = shaderStages;
+    pipelineInfo.pVertexInputState = &vertexInput;
+    pipelineInfo.pInputAssemblyState = &inputAssembly;
+    pipelineInfo.pViewportState = &viewportState;
+    pipelineInfo.pRasterizationState = &rasterizer;
+    pipelineInfo.pMultisampleState = &multisampling;
+    pipelineInfo.pColorBlendState = &colorBlending;
+    pipelineInfo.pDynamicState = &dynamicState;
+    pipelineInfo.layout = requestedLayout;
+    pipelineInfo.renderPass = renderPass;
+    pipelineInfo.subpass = 0;
+
+    VkPipeline newPipeline = VK_NULL_HANDLE;
+    const VkResult result = vkCreateGraphicsPipelines(
+        device, VK_NULL_HANDLE, 1, &pipelineInfo, nullptr, &newPipeline);
+    if (result != VK_SUCCESS) {
+        std::cerr << "vkCreateGraphicsPipelines failed: " << result << '\n';
+        return VK_NULL_HANDLE;
+    }
+
+    if (renderPipeline != VK_NULL_HANDLE) vkDestroyPipeline(device, renderPipeline, nullptr);
+    renderPipeline = newPipeline;
+    pipelineLayout = requestedLayout;
+    return renderPipeline;
 }
 
 void RenderPipelineManager::shutdown() {
     if (device != VK_NULL_HANDLE) {
-        if (renderPipeline != VK_NULL_HANDLE) {
-            vkDestroyPipeline(device, renderPipeline, nullptr);
-        }
-        if (pipelineLayout != VK_NULL_HANDLE) {
-            vkDestroyPipelineLayout(device, pipelineLayout, nullptr);
-        }
-        if (vertexShaderModule != VK_NULL_HANDLE) {
-            vkDestroyShaderModule(device, vertexShaderModule, nullptr);
-        }
-        if (fragmentShaderModule != VK_NULL_HANDLE) {
-            vkDestroyShaderModule(device, fragmentShaderModule, nullptr);
-        }
+        if (renderPipeline != VK_NULL_HANDLE) vkDestroyPipeline(device, renderPipeline, nullptr);
+        if (pipelineLayout != VK_NULL_HANDLE) vkDestroyPipelineLayout(device, pipelineLayout, nullptr);
+        if (vertexShaderModule != VK_NULL_HANDLE) vkDestroyShaderModule(device, vertexShaderModule, nullptr);
+        if (fragmentShaderModule != VK_NULL_HANDLE) vkDestroyShaderModule(device, fragmentShaderModule, nullptr);
     }
     renderPipeline = VK_NULL_HANDLE;
     pipelineLayout = VK_NULL_HANDLE;
