@@ -358,13 +358,13 @@ int main() {
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 event.key.keysym.sym == SDLK_F3) {
                 std::cout << (SceneDiagnostics::writeObjectCsv(scene, "orion_scene_objects.csv")
-                    ? "Exported scene objects to orion_scene_objects.csv.\\n"
-                    : "Failed to export scene CSV.\\n");
+                    ? "Exported scene objects to orion_scene_objects.csv.\n"
+                    : "Failed to export scene CSV.\n");
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 event.key.keysym.sym == SDLK_F4) {
                 std::cout << (SceneDiagnostics::writeReport(scene, "orion_scene_report.txt")
-                    ? "Saved diagnostics to orion_scene_report.txt.\\n"
-                    : "Failed to write scene report.\\n");
+                    ? "Saved diagnostics to orion_scene_report.txt.\n"
+                    : "Failed to write scene report.\n");
                 std::cout << SceneDiagnostics::qualitySummary(scene);
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 event.key.keysym.sym == SDLK_t) {
