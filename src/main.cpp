@@ -81,7 +81,11 @@ int main() {
     }
 
     std::array<VkSemaphore, MAX_FRAMES_IN_FLIGHT> imageAvailableSemaphores{};
-    std::array<VkSemaphore, MAX_FRAMES_IN_FLIGHT> renderFinishedSemaphores{};
+    // Presentation wait semaphores are indexed by swapchain image, not frame.
+    // A presentation operation may still be using its semaphore after the
+    // graphics fence for that frame has signaled.
+    std::vector<VkSemaphore> renderFinishedSemaphores(
+        swapchainManager.getSwapchainImages().size(), VK_NULL_HANDLE);
     std::array<VkFence, MAX_FRAMES_IN_FLIGHT> inFlightFences{};
 
     VkSemaphoreCreateInfo semaphoreInfo{};
@@ -94,13 +98,21 @@ int main() {
     for (uint32_t i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
         if (vkCreateSemaphore(device.getDevice(), &semaphoreInfo, nullptr,
                 &imageAvailableSemaphores[i]) != VK_SUCCESS ||
-            vkCreateSemaphore(device.getDevice(), &semaphoreInfo, nullptr,
-                &renderFinishedSemaphores[i]) != VK_SUCCESS ||
             vkCreateFence(device.getDevice(), &fenceInfo, nullptr,
                 &inFlightFences[i]) != VK_SUCCESS) {
             std::cerr << "Failed to create Vulkan frame synchronisation objects.\n";
             syncCreationFailed = true;
             break;
+        }
+    }
+
+    if (!syncCreationFailed) {
+        for (VkSemaphore& semaphore : renderFinishedSemaphores) {
+            if (vkCreateSemaphore(device.getDevice(), &semaphoreInfo, nullptr, &semaphore) != VK_SUCCESS) {
+                std::cerr << "Failed to create swapchain-image presentation semaphores.\\n";
+                syncCreationFailed = true;
+                break;
+            }
         }
     }
 
@@ -164,6 +176,24 @@ int main() {
             return false;
         }
         imagesInFlight.assign(swapchainManager.getSwapchainImages().size(), VK_NULL_HANDLE);
+
+        // Recreate presentation semaphores alongside the swapchain because
+        // their lifetime and indexing are tied to its images.
+        for (VkSemaphore semaphore : renderFinishedSemaphores) {
+            if (semaphore != VK_NULL_HANDLE)
+                vkDestroySemaphore(device.getDevice(), semaphore, nullptr);
+        }
+        renderFinishedSemaphores.assign(
+            swapchainManager.getSwapchainImages().size(), VK_NULL_HANDLE);
+        VkSemaphoreCreateInfo presentationSemaphoreInfo{};
+        presentationSemaphoreInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
+        for (VkSemaphore& semaphore : renderFinishedSemaphores) {
+            if (vkCreateSemaphore(device.getDevice(), &presentationSemaphoreInfo,
+                    nullptr, &semaphore) != VK_SUCCESS) {
+                std::cerr << "Failed to recreate swapchain-image presentation semaphores.\\n";
+                return false;
+            }
+        }
         framebufferResized = false;
         return true;
     };
@@ -269,7 +299,7 @@ int main() {
         submitInfo.commandBufferCount = 1;
         submitInfo.pCommandBuffers = &commandBuffer;
         submitInfo.signalSemaphoreCount = 1;
-        submitInfo.pSignalSemaphores = &renderFinishedSemaphores[currentFrame];
+        submitInfo.pSignalSemaphores = &renderFinishedSemaphores[imageIndex];
 
         result = vkQueueSubmit(device.getGraphicsQueue(), 1, &submitInfo, inFlightFences[currentFrame]);
         if (result != VK_SUCCESS) {
@@ -280,7 +310,7 @@ int main() {
         VkPresentInfoKHR presentInfo{};
         presentInfo.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
         presentInfo.waitSemaphoreCount = 1;
-        presentInfo.pWaitSemaphores = &renderFinishedSemaphores[currentFrame];
+        presentInfo.pWaitSemaphores = &renderFinishedSemaphores[imageIndex];
         const VkSwapchainKHR swapchains[] = { swapchainManager.getSwapchain() };
         presentInfo.swapchainCount = 1;
         presentInfo.pSwapchains = swapchains;
