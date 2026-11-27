@@ -164,6 +164,14 @@ public:
         return true;
     }
 
+    bool launchSelectedObject() {
+        if (selectedIndex == 0 || selectedIndex >= objects.size()) return false;
+        SceneObject& object = objects[selectedIndex];
+        object.physicsEnabled = true;
+        object.velocity = {0.0f, 5.5f, -2.5f};
+        return true;
+    }
+
     void toggleSelectedAnimation() {
         if (selectedIndex == 0 || selectedIndex >= objects.size()) return;
         Vec3& speed = objects[selectedIndex].rotationSpeed;
