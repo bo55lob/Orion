@@ -279,12 +279,6 @@ public:
                 << "FRICTION " << inspected->friction
                 << " GRAVITY " << inspected->gravityScale;
             text(22, 187, surfaceValues.str(), 1, 171, 205, 222);
-            std::ostringstream materialValues;
-            materialValues << std::fixed << std::setprecision(2)
-                << "MAT " << Scene::materialColorName(inspected->materialColor)
-                << " ROUGH " << inspected->roughness
-                << " METAL " << inspected->metallic;
-            text(22, 198, materialValues.str(), 1, 171, 205, 222);
         }
 
         // Keep the three fixed controls separate even at the editor's minimum width.
@@ -422,11 +416,17 @@ public:
         addButton(width, y, materialLabel, Action::CycleMaterialColor);
         addButton(width, y, "RESET MATERIAL", Action::ResetMaterial);
         y += 30;
-        addButton(width, y, "ROUGHNESS -", Action::DecreaseRoughness);
-        addButton(width, y, "ROUGHNESS +", Action::IncreaseRoughness);
+        std::ostringstream roughnessText;
+        roughnessText << std::fixed << std::setprecision(2)
+            << "ROUGH " << (materialTarget ? materialTarget->roughness : 0.55f);
+        addButton(width, y, roughnessText.str() + " -", Action::DecreaseRoughness);
+        addButton(width, y, roughnessText.str() + " +", Action::IncreaseRoughness);
         y += 30;
-        addButton(width, y, "METALLIC -", Action::DecreaseMetallic);
-        addButton(width, y, "METALLIC +", Action::IncreaseMetallic);
+        std::ostringstream metallicText;
+        metallicText << std::fixed << std::setprecision(2)
+            << "METAL " << (materialTarget ? materialTarget->metallic : 0.0f);
+        addButton(width, y, metallicText.str() + " -", Action::DecreaseMetallic);
+        addButton(width, y, metallicText.str() + " +", Action::IncreaseMetallic);
         y += 28;
 
         section(width, y, "HISTORY & SCENE");
