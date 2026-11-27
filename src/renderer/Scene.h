@@ -125,6 +125,25 @@ public:
         scale.z = std::clamp(scale.z + amount, 0.15f, 4.0f);
     }
 
+    bool snapSelectedTransform() {
+        if (selectedIndex == 0 || selectedIndex >= objects.size()) return false;
+        SceneObject& object = objects[selectedIndex];
+        constexpr float positionGrid = 0.5f;
+        constexpr float rotationGrid = 0.261799388f; // 15 degrees
+        constexpr float scaleGrid = 0.25f;
+        auto snap = [](float value, float step) { return std::round(value / step) * step; };
+        object.transform.position.x = snap(object.transform.position.x, positionGrid);
+        object.transform.position.y = snap(object.transform.position.y, positionGrid);
+        object.transform.position.z = snap(object.transform.position.z, positionGrid);
+        object.transform.rotation.x = snap(object.transform.rotation.x, rotationGrid);
+        object.transform.rotation.y = snap(object.transform.rotation.y, rotationGrid);
+        object.transform.rotation.z = snap(object.transform.rotation.z, rotationGrid);
+        object.transform.scale.x = std::clamp(snap(object.transform.scale.x, scaleGrid), 0.25f, 4.0f);
+        object.transform.scale.y = std::clamp(snap(object.transform.scale.y, scaleGrid), 0.25f, 4.0f);
+        object.transform.scale.z = std::clamp(snap(object.transform.scale.z, scaleGrid), 0.25f, 4.0f);
+        return true;
+    }
+
     void resetSelectedTransform() {
         if (selectedIndex == 0 || selectedIndex >= objects.size()) return;
         SceneObject& object = objects[selectedIndex];
