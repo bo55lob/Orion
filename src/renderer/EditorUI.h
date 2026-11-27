@@ -78,6 +78,8 @@ public:
             eventWindow = event.button.windowID;
         else if (event.type == SDL_MOUSEMOTION)
             eventWindow = event.motion.windowID;
+        else if (event.type == SDL_MOUSEWHEEL)
+            eventWindow = event.wheel.windowID;
         else if (event.type == SDL_WINDOWEVENT)
             eventWindow = event.window.windowID;
         else if (event.type == SDL_KEYDOWN || event.type == SDL_KEYUP)
