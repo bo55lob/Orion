@@ -80,6 +80,7 @@ private:
         const auto& right = b.getObjects();
         for (std::size_t i = 0; i < left.size(); ++i) {
             if (left[i].mesh != right[i].mesh || left[i].name != right[i].name ||
+                left[i].assetPath != right[i].assetPath ||
                 !sameVec(left[i].transform.position, right[i].transform.position) ||
                 !sameVec(left[i].transform.rotation, right[i].transform.rotation) ||
                 !sameVec(left[i].transform.scale, right[i].transform.scale) ||
@@ -200,11 +201,24 @@ namespace SceneDiagnostics {
             const SceneObject& object = objects[i];
             if (!objectHasValidTransform(object)) {
                 issues.push_back("Object #" + std::to_string(i) +
-                    " has an invalid transform or rotation speed.");
+                    " has an invalid transform, velocity, or rotation speed.");
             }
             if (object.mesh == MeshType::Floor && i != 0)
                 issues.push_back("Floor mesh found at non-protected index #" +
                     std::to_string(i) + ".");
+            if (object.mesh == MeshType::Imported && object.assetPath.empty())
+                issues.push_back("Imported object #" + std::to_string(i) +
+                    " has no source asset path.");
+            if (object.name.empty())
+                issues.push_back("Object #" + std::to_string(i) + " has an empty name.");
+            for (std::size_t j = 0; j < i; ++j) {
+                if (objects[j].name == object.name) {
+                    issues.push_back("Duplicate object name '" + object.name +
+                        "' at indices #" + std::to_string(j) + " and #" +
+                        std::to_string(i) + ".");
+                    break;
+                }
+            }
         }
         return issues;
     }
