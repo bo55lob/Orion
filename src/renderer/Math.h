@@ -20,6 +20,23 @@ struct Mat4 {
         return result;
     }
 
+    static Mat4 translation(Vec3 offset) {
+        Mat4 result = identity();
+        result.values[12] = offset.x;
+        result.values[13] = offset.y;
+        result.values[14] = offset.z;
+        return result;
+    }
+
+    static Mat4 scaling(Vec3 scale) {
+        Mat4 result{};
+        result.values[0] = scale.x;
+        result.values[5] = scale.y;
+        result.values[10] = scale.z;
+        result.values[15] = 1.0f;
+        return result;
+    }
+
     static Mat4 rotationX(float angle) {
         Mat4 result = identity();
         const float c = std::cos(angle), s = std::sin(angle);
@@ -37,6 +54,16 @@ struct Mat4 {
         result.values[2] = -s;
         result.values[8] = s;
         result.values[10] = c;
+        return result;
+    }
+
+    static Mat4 rotationZ(float angle) {
+        Mat4 result = identity();
+        const float c = std::cos(angle), s = std::sin(angle);
+        result.values[0] = c;
+        result.values[1] = s;
+        result.values[4] = -s;
+        result.values[5] = c;
         return result;
     }
 
