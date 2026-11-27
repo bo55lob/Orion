@@ -28,7 +28,8 @@ void main() {
     float paletteIndex = float(packedMaterial & 0x7u);
     float roughness = float((packedMaterial >> 3u) & 0xFFu) / 255.0;
     float metallic = float((packedMaterial >> 11u) & 0xFFu) / 255.0;
-    materialProperties = vec3(paletteIndex, roughness, metallic);
+    float isFloor = float((packedMaterial >> 19u) & 0x1u);
+    materialProperties = vec4(paletteIndex, roughness, metallic, isFloor);
     viewDirection = normalize(-vec3(
         transform.model[0][3], transform.model[1][3], transform.model[2][3]));
 }
