@@ -1,0 +1,355 @@
+#pragma once
+
+#include <algorithm>
+#include <array>
+#include <string>
+#include <vector>
+
+#include <SDL.h>
+
+#include "renderer/Camera.h"
+#include "renderer/Scene.h"
+#include "renderer/SceneTools.h"
+
+// A small, dependency-free editor window. Keeping the UI in its own SDL
+// window lets the Vulkan viewport remain fully Vulkan-rendered.
+class EditorUI {
+public:
+    EditorUI(Scene& scene, SceneHistory& history, Camera& camera)
+        : scene(scene), history(history), camera(camera) {
+        window = SDL_CreateWindow("Orion Editor",
+            SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+            440, 760, SDL_WINDOW_RESIZABLE);
+        if (window) {
+            renderer = SDL_CreateRenderer(window, -1,
+                SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
+            if (!renderer) renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_SOFTWARE);
+        }
+        if (window && renderer) {
+            SDL_SetWindowMinimumSize(window, 380, 600);
+            windowId = SDL_GetWindowID(window);
+            available = true;
+            setStatus("READY - SELECT AN OBJECT");
+        } else {
+            if (renderer) SDL_DestroyRenderer(renderer);
+            if (window) SDL_DestroyWindow(window);
+            renderer = nullptr;
+            window = nullptr;
+        }
+    }
+
+    ~EditorUI() {
+        if (renderer) SDL_DestroyRenderer(renderer);
+        if (window) SDL_DestroyWindow(window);
+    }
+
+    EditorUI(const EditorUI&) = delete;
+    EditorUI& operator=(const EditorUI&) = delete;
+
+    bool isAvailable() const { return available; }
+
+    // Returns true when the event belongs to the editor window and should not
+    // be interpreted as input for the Vulkan viewport.
+    bool handleEvent(const SDL_Event& event) {
+        if (!available) return false;
+        const Uint32 eventWindow = event.type == SDL_MOUSEBUTTONDOWN ||
+            event.type == SDL_MOUSEBUTTONUP || event.type == SDL_MOUSEMOTION
+            ? event.button.windowID
+            : (event.type == SDL_WINDOWEVENT ? event.window.windowID : 0);
+        if (eventWindow != windowId) return false;
+
+        if (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_CLOSE) {
+            SDL_HideWindow(window);
+            return true;
+        }
+        if (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_EXPOSED) {
+            draw();
+            return true;
+        }
+        if (event.type == SDL_MOUSEMOTION) {
+            mouseX = event.motion.x;
+            mouseY = event.motion.y;
+            return true;
+        }
+        if (event.type == SDL_MOUSEBUTTONDOWN && event.button.button == SDL_BUTTON_LEFT) {
+            mouseX = event.button.x;
+            mouseY = event.button.y;
+            for (const Button& button : buttons) {
+                if (mouseX >= button.x && mouseX < button.x + button.w &&
+                    mouseY >= button.y && mouseY < button.y + button.h) {
+                    execute(button.action);
+                    draw();
+                    break;
+                }
+            }
+            return true;
+        }
+        if (event.type == SDL_MOUSEBUTTONUP) return true;
+        return true;
+    }
+
+    void draw() {
+        if (!available || !SDL_GetWindowFlags(window)) return;
+        int width = 0, height = 0;
+        SDL_GetRendererOutputSize(renderer, &width, &height);
+        if (width <= 0 || height <= 0) return;
+
+        SDL_SetRenderDrawColor(renderer, 18, 21, 29, 255);
+        SDL_RenderClear(renderer);
+        fill(0, 0, width, 58, 27, 32, 43);
+        text(18, 12, "ORION EDITOR", 3, 235, 241, 255);
+        text(19, 38, "VULKAN SCENE TOOLS", 1, 117, 177, 215);
+
+        fill(12, 68, width - 24, 100, 28, 34, 47);
+        text(22, 77, "SCENE HIERARCHY", 1, 117, 177, 215);
+        const auto& objects = scene.getObjects();
+        int listY = 96;
+        const int visibleRows = 3;
+        const size_t first = objects.size() > visibleRows ? objects.size() - visibleRows : 0;
+        for (size_t i = first; i < objects.size(); ++i) {
+            const bool selected = i == scene.getSelectedIndex();
+            if (selected) fill(18, listY - 2, width - 36, 18, 48, 89, 126);
+            const std::string name = meshName(objects[i].mesh);
+            text(24, listY, (selected ? "> " : "  ") + name + " #" + std::to_string(i),
+                1, selected ? 255 : 195, selected ? 255 : 205, selected ? 255 : 220);
+            listY += 21;
+        }
+
+        buttons.clear();
+        int y = 180;
+        section(width, y, "CREATE");
+        y += 23;
+        addButton(width, y, "ADD CUBE", Action::SpawnCube);
+        addButton(width, y, "ADD SPHERE", Action::SpawnSphere);
+        y += 36;
+        addButton(width, y, "ADD CYLINDER", Action::SpawnCylinder);
+        addButton(width, y, "DUPLICATE", Action::Duplicate);
+        y += 43;
+
+        section(width, y, "SELECTION");
+        y += 23;
+        addButton(width, y, "PREVIOUS", Action::SelectPrevious);
+        addButton(width, y, "NEXT", Action::SelectNext);
+        y += 36;
+        addButton(width, y, "DELETE OBJECT", Action::DeleteSelected);
+        addButton(width, y, "RESET TRANSFORM", Action::ResetTransform);
+        y += 43;
+
+        section(width, y, "TRANSFORM");
+        y += 23;
+        addButton(width, y, "MOVE LEFT", Action::MoveLeft);
+        addButton(width, y, "MOVE RIGHT", Action::MoveRight);
+        y += 36;
+        addButton(width, y, "MOVE FORWARD", Action::MoveForward);
+        addButton(width, y, "MOVE BACK", Action::MoveBack);
+        y += 36;
+        addButton(width, y, "ROTATE -Y", Action::RotateLeft);
+        addButton(width, y, "ROTATE +Y", Action::RotateRight);
+        y += 36;
+        addButton(width, y, "SCALE DOWN", Action::ScaleDown);
+        addButton(width, y, "SCALE UP", Action::ScaleUp);
+        y += 43;
+
+        section(width, y, "HISTORY & SCENE");
+        y += 23;
+        addButton(width, y, "UNDO", Action::Undo);
+        addButton(width, y, "REDO", Action::Redo);
+        y += 36;
+        addButton(width, y, "SAVE SCENE", Action::Save);
+        addButton(width, y, "LOAD SCENE", Action::Load);
+        y += 36;
+        addButton(width, y, "RESET SCENE", Action::ResetScene);
+        addButton(width, y, scene.isAnimationEnabled() ? "PAUSE ANIM" : "PLAY ANIM", Action::ToggleAnimation);
+        y += 43;
+
+        const int footerY = std::min(y, height - 65);
+        fill(12, footerY, width - 24, height - footerY - 12, 28, 34, 47);
+        text(20, footerY + 8, "STATUS", 1, 117, 177, 215);
+        text(20, footerY + 27, status, 1, 222, 229, 239);
+        SDL_RenderPresent(renderer);
+    }
+
+private:
+    enum class Action {
+        SpawnCube, SpawnSphere, SpawnCylinder, Duplicate,
+        SelectPrevious, SelectNext, DeleteSelected, ResetTransform,
+        MoveLeft, MoveRight, MoveForward, MoveBack, RotateLeft, RotateRight,
+        ScaleDown, ScaleUp, Undo, Redo, Save, Load, ResetScene, ToggleAnimation
+    };
+
+    struct Button { int x, y, w, h; std::string label; Action action; };
+
+    Scene& scene;
+    SceneHistory& history;
+    Camera& camera;
+    SDL_Window* window = nullptr;
+    SDL_Renderer* renderer = nullptr;
+    Uint32 windowId = 0;
+    bool available = false;
+    int mouseX = -1, mouseY = -1;
+    std::string status = "READY";
+    std::vector<Button> buttons;
+
+    static std::string meshName(MeshType mesh) {
+        switch (mesh) {
+        case MeshType::Cube: return "CUBE";
+        case MeshType::Sphere: return "SPHERE";
+        case MeshType::Cylinder: return "CYLINDER";
+        case MeshType::Floor: return "FLOOR";
+        }
+        return "UNKNOWN";
+    }
+
+    void setStatus(const std::string& message) { status = message; }
+
+    void fill(int x, int y, int w, int h, Uint8 r, Uint8 g, Uint8 b) {
+        SDL_Rect rect{x, y, w, h};
+        SDL_SetRenderDrawColor(renderer, r, g, b, 255);
+        SDL_RenderFillRect(renderer, &rect);
+    }
+
+    static std::array<unsigned char, 7> glyph(char ch) {
+        switch (ch) {
+        case 'A': return {14,17,17,31,17,17,17};
+        case 'B': return {30,17,17,30,17,17,30};
+        case 'C': return {14,17,16,16,16,17,14};
+        case 'D': return {30,17,17,17,17,17,30};
+        case 'E': return {31,16,16,30,16,16,31};
+        case 'F': return {31,16,16,30,16,16,16};
+        case 'G': return {14,17,16,23,17,17,15};
+        case 'H': return {17,17,17,31,17,17,17};
+        case 'I': return {14,4,4,4,4,4,14};
+        case 'J': return {7,2,2,2,18,18,12};
+        case 'K': return {17,18,20,24,20,18,17};
+        case 'L': return {16,16,16,16,16,16,31};
+        case 'M': return {17,27,21,21,17,17,17};
+        case 'N': return {17,25,25,21,19,19,17};
+        case 'O': return {14,17,17,17,17,17,14};
+        case 'P': return {30,17,17,30,16,16,16};
+        case 'Q': return {14,17,17,17,21,18,13};
+        case 'R': return {30,17,17,30,20,18,17};
+        case 'S': return {15,16,16,14,1,1,30};
+        case 'T': return {31,4,4,4,4,4,4};
+        case 'U': return {17,17,17,17,17,17,14};
+        case 'V': return {17,17,17,17,17,10,4};
+        case 'W': return {17,17,17,21,21,21,10};
+        case 'X': return {17,17,10,4,10,17,17};
+        case 'Y': return {17,17,10,4,4,4,4};
+        case 'Z': return {31,1,2,4,8,16,31};
+        case '0': return {14,17,19,21,25,17,14};
+        case '1': return {4,12,4,4,4,4,14};
+        case '2': return {14,17,1,2,4,8,31};
+        case '3': return {30,1,1,14,1,1,30};
+        case '4': return {2,6,10,18,31,2,2};
+        case '5': return {31,16,16,30,1,1,30};
+        case '6': return {14,16,16,30,17,17,14};
+        case '7': return {31,1,2,4,8,8,8};
+        case '8': return {14,17,17,14,17,17,14};
+        case '9': return {14,17,17,15,1,1,14};
+        case '-': return {0,0,0,31,0,0,0};
+        case '+': return {0,4,4,31,4,4,0};
+        case '>': return {16,8,4,2,4,8,16};
+        case '#': return {10,31,10,10,31,10,0};
+        default: return {0,0,0,0,0,0,0};
+        }
+    }
+
+    void text(int x, int y, const std::string& value, int scale,
+              Uint8 r, Uint8 g, Uint8 b) {
+        SDL_SetRenderDrawColor(renderer, r, g, b, 255);
+        int cursor = x;
+        for (char raw : value) {
+            const char ch = raw >= 'a' && raw <= 'z' ? static_cast<char>(raw - 'a' + 'A') : raw;
+            const auto rows = glyph(ch);
+            for (int row = 0; row < 7; ++row) {
+                for (int col = 0; col < 5; ++col) {
+                    if ((rows[row] & (1u << (4 - col))) != 0) {
+                        SDL_Rect pixel{cursor + col * scale, y + row * scale, scale, scale};
+                        SDL_RenderFillRect(renderer, &pixel);
+                    }
+                }
+            }
+            cursor += 6 * scale;
+        }
+    }
+
+    void section(int width, int y, const std::string& label) {
+        text(16, y, label, 1, 117, 177, 215);
+        SDL_SetRenderDrawColor(renderer, 55, 66, 82, 255);
+        SDL_RenderDrawLine(renderer, 16, y + 14, width - 16, y + 14);
+    }
+
+    void addButton(int width, int y, const std::string& label, Action action) {
+        const int margin = 16;
+        const int gap = 8;
+        const int buttonWidth = (width - margin * 2 - gap) / 2;
+        const bool hovered = mouseX >= (buttons.size() % 2 == 0 ? margin : margin + buttonWidth + gap) &&
+            mouseX < (buttons.size() % 2 == 0 ? margin + buttonWidth : width - margin) &&
+            mouseY >= y && mouseY < y + 29;
+        const int x = buttons.size() % 2 == 0 ? margin : margin + buttonWidth + gap;
+        fill(x, y, buttonWidth, 29, hovered ? 54 : 36, hovered ? 105 : 45, hovered ? 145 : 58);
+        text(x + 8, y + 10, label, 1, 235, 241, 248);
+        buttons.push_back({x, y, buttonWidth, 29, label, action});
+    }
+
+    void execute(Action action) {
+        constexpr float moveStep = 0.25f;
+        constexpr float turnStep = 0.15f;
+        switch (action) {
+        case Action::SpawnCube:
+        case Action::SpawnSphere:
+        case Action::SpawnCylinder: {
+            const MeshType mesh = action == Action::SpawnCube ? MeshType::Cube :
+                (action == Action::SpawnSphere ? MeshType::Sphere : MeshType::Cylinder);
+            const Vec3 forward = camera.forward();
+            const Vec3 position{camera.position.x + forward.x * 3.0f,
+                camera.position.y + forward.y * 3.0f, camera.position.z + forward.z * 3.0f};
+            history.record(scene);
+            scene.addObject(mesh, position);
+            setStatus("OBJECT CREATED");
+            break;
+        }
+        case Action::Duplicate:
+            history.record(scene);
+            setStatus(scene.duplicateSelected() ? "OBJECT DUPLICATED" : "CANNOT DUPLICATE");
+            break;
+        case Action::SelectPrevious:
+            if (scene.getObjectCount() > 1) {
+                const size_t current = scene.getSelectedIndex();
+                for (size_t i = 1; i < scene.getObjectCount(); ++i) scene.selectNext();
+                const size_t steps = current > 1 ? current - 1 : scene.getObjectCount() - 1;
+                for (size_t i = 0; i < steps; ++i) scene.selectNext();
+                setStatus("SELECTION CHANGED");
+            }
+            break;
+        case Action::SelectNext:
+            scene.selectNext(); setStatus("SELECTION CHANGED"); break;
+        case Action::DeleteSelected:
+            history.record(scene);
+            setStatus(scene.removeSelected() ? "OBJECT DELETED" : "FLOOR CANNOT BE DELETED");
+            break;
+        case Action::ResetTransform:
+            history.record(scene); scene.resetSelectedTransform(); setStatus("TRANSFORM RESET"); break;
+        case Action::MoveLeft: history.record(scene); scene.moveSelected({-moveStep,0,0}); setStatus("MOVED LEFT"); break;
+        case Action::MoveRight: history.record(scene); scene.moveSelected({moveStep,0,0}); setStatus("MOVED RIGHT"); break;
+        case Action::MoveForward: history.record(scene); scene.moveSelected({0,0,-moveStep}); setStatus("MOVED FORWARD"); break;
+        case Action::MoveBack: history.record(scene); scene.moveSelected({0,0,moveStep}); setStatus("MOVED BACK"); break;
+        case Action::RotateLeft: history.record(scene); scene.rotateSelected(-turnStep); setStatus("ROTATED"); break;
+        case Action::RotateRight: history.record(scene); scene.rotateSelected(turnStep); setStatus("ROTATED"); break;
+        case Action::ScaleDown: history.record(scene); scene.scaleSelected(-0.08f); setStatus("SCALED DOWN"); break;
+        case Action::ScaleUp: history.record(scene); scene.scaleSelected(0.08f); setStatus("SCALED UP"); break;
+        case Action::Undo: setStatus(history.undo(scene) ? "UNDO COMPLETE" : "NOTHING TO UNDO"); break;
+        case Action::Redo: setStatus(history.redo(scene) ? "REDO COMPLETE" : "NOTHING TO REDO"); break;
+        case Action::Save: setStatus(scene.save("orion_scene.txt") ? "SCENE SAVED" : "SAVE FAILED"); break;
+        case Action::Load:
+            history.record(scene);
+            setStatus(scene.load("orion_scene.txt") ? "SCENE LOADED" : "LOAD FAILED");
+            break;
+        case Action::ResetScene: history.record(scene); scene.reset(); setStatus("SCENE RESET"); break;
+        case Action::ToggleAnimation:
+            scene.setAnimationEnabled(!scene.isAnimationEnabled());
+            setStatus(scene.isAnimationEnabled() ? "ANIMATION PLAYING" : "ANIMATION PAUSED");
+            break;
+        }
+    }
+};
