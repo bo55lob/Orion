@@ -2,6 +2,7 @@
 #include <array>
 #include <cmath>
 #include <cctype>
+#include <chrono>
 #include <filesystem>
 #include <iostream>
 #include <string>
@@ -216,6 +217,10 @@ int main() {
     Uint64 previousFrameTime = SDL_GetTicks64();
     Uint64 titleUpdateTime = previousFrameTime;
     uint32_t titleFrameCount = 0;
+    std::array<double, 120> frameWorkMs{};
+    size_t frameSampleCount = 0;
+    size_t frameSampleCursor = 0;
+    double currentFrameWorkMs = 0.0;
 
     std::cout << "Use the clickable Orion Editor window for scene creation, selection, transforms, history, and save/load.\n"
               << "F6 imports assets/model.obj (create the assets folder and place an OBJ there). F5 saves scene, F9 loads scene.\n"
@@ -288,6 +293,7 @@ int main() {
     };
 
     while (running) {
+        const auto preciseFrameStart = std::chrono::steady_clock::now();
         const Uint64 frameStart = SDL_GetTicks64();
         const float deltaSeconds = std::min(
             static_cast<float>(frameStart - previousFrameTime) / 1000.0f, 0.05f);
@@ -751,15 +757,36 @@ int main() {
         currentFrame = (currentFrame + 1) % MAX_FRAMES_IN_FLIGHT;
 
         // Update diagnostics at a low frequency to avoid title-bar work every frame.
+        currentFrameWorkMs = std::chrono::duration<double, std::milli>(
+            std::chrono::steady_clock::now() - preciseFrameStart).count();
+        frameWorkMs[frameSampleCursor] = currentFrameWorkMs;
+        frameSampleCursor = (frameSampleCursor + 1) % frameWorkMs.size();
+        frameSampleCount = std::min(frameSampleCount + 1, frameWorkMs.size());
         ++titleFrameCount;
         const Uint64 titleNow = SDL_GetTicks64();
         if (titleNow - titleUpdateTime >= 500) {
             const double elapsedSeconds = static_cast<double>(titleNow - titleUpdateTime) / 1000.0;
             const double fps = static_cast<double>(titleFrameCount) / elapsedSeconds;
-            const std::string title = "Orion | " + std::to_string(static_cast<int>(fps)) +
-                " FPS | " + std::to_string(scene.getObjectCount()) + " objects | Selected " +
-                std::to_string(scene.getSelectedIndex()) + " | FOV " +
-                std::to_string(static_cast<int>(fieldOfViewDegrees)) + " deg";
+            double averageWorkMs = 0.0;
+            double peakWorkMs = 0.0;
+            for (size_t i = 0; i < frameSampleCount; ++i) {
+                averageWorkMs += frameWorkMs[i];
+                peakWorkMs = std::max(peakWorkMs, frameWorkMs[i]);
+            }
+            if (frameSampleCount > 0) averageWorkMs /= static_cast<double>(frameSampleCount);
+            size_t visibleObjects = 0;
+            for (const SceneObject& object : scene.getObjects()) {
+                if (object.visible) ++visibleObjects;
+            }
+            std::ostringstream diagnostics;
+            diagnostics << std::fixed << std::setprecision(1)
+                << "Orion | " << static_cast<int>(fps) << " FPS"
+                << " | CPU " << averageWorkMs << " ms avg/" << peakWorkMs << " ms peak"
+                << " | Visible " << visibleObjects << "/" << scene.getObjectCount()
+                << " | Assets " << importedMeshPaths.size()
+                << " | Selected " << scene.getSelectedIndex()
+                << " | FOV " << static_cast<int>(fieldOfViewDegrees) << " deg";
+            const std::string title = diagnostics.str();
             SDL_SetWindowTitle(windowManager.getWindow(), title.c_str());
             titleUpdateTime = titleNow;
             titleFrameCount = 0;
