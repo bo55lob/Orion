@@ -444,6 +444,44 @@ public:
         return true;
     }
 
+    bool setSelectedTransform(const Transform& transform) {
+        if (selectedIndex == 0 || selectedIndex >= objects.size()) return false;
+        const float values[] = {
+            transform.position.x, transform.position.y, transform.position.z,
+            transform.rotation.x, transform.rotation.y, transform.rotation.z,
+            transform.scale.x, transform.scale.y, transform.scale.z
+        };
+        for (float value : values) if (!std::isfinite(value)) return false;
+        if (transform.scale.x <= 0.0f || transform.scale.y <= 0.0f ||
+            transform.scale.z <= 0.0f) return false;
+        objects[selectedIndex].transform = transform;
+        return true;
+    }
+
+    bool setSelectedCollisionLayerNumber(int layerNumber) {
+        if (selectedIndex == 0 || selectedIndex >= objects.size() ||
+            layerNumber < 1 || layerNumber > 8) return false;
+        objects[selectedIndex].collisionLayer = 1u <<
+            static_cast<uint32_t>(layerNumber - 1);
+        return true;
+    }
+
+    bool setSelectedCollisionMaskLayer(int layerNumber, bool enabled) {
+        if (selectedIndex == 0 || selectedIndex >= objects.size() ||
+            layerNumber < 1 || layerNumber > 8) return false;
+        const uint32_t bit = 1u << static_cast<uint32_t>(layerNumber - 1);
+        if (enabled) objects[selectedIndex].collisionMask |= bit;
+        else objects[selectedIndex].collisionMask &= ~bit;
+        return true;
+    }
+
+    bool setSelectedMaterialColor(uint32_t colorIndex) {
+        if (selectedIndex == 0 || selectedIndex >= objects.size() ||
+            colorIndex >= 8u) return false;
+        objects[selectedIndex].materialColor = colorIndex;
+        return true;
+    }
+
     void moveSelected(Vec3 delta) {
         if (selectedIndex == 0 || selectedIndex >= objects.size()) return;
         SceneObject& object = objects[selectedIndex];
