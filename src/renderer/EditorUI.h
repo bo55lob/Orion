@@ -225,6 +225,14 @@ public:
                 1, 171, 205, 222);
         }
 
+        const int pauseX = std::max(18, width - 416);
+        const bool pauseHover = mouseX >= pauseX && mouseX < pauseX + 124 &&
+            mouseY >= 72 && mouseY < 90;
+        fill(pauseX, 72, 124, 18, pauseHover ? 54 : 36,
+            pauseHover ? 105 : 45, pauseHover ? 145 : 58);
+        const std::string pauseLabel = scene.isSimulationPaused() ? "RESUME (F11)" : "PAUSE (F11)";
+        text(pauseX + 5, 78, pauseLabel, 1, 235, 241, 248);
+        buttons.push_back({pauseX, 72, 124, 18, pauseLabel, Action::ToggleSimulation});
         const int importAllX = std::max(18, width - 282);
         const bool importAllHover = mouseX >= importAllX && mouseX < importAllX + 124 &&
             mouseY >= 72 && mouseY < 90;
@@ -337,7 +345,7 @@ public:
 
 private:
     enum class Action {
-        ImportNextObj, ImportAllObj, SpawnCube, SpawnSphere, SpawnCylinder, BuildCubeStack, BuildPillarPair, BuildArchway, BuildStairs, Duplicate, RenameSelected,
+        ImportNextObj, ImportAllObj, ToggleSimulation, SpawnCube, SpawnSphere, SpawnCylinder, BuildCubeStack, BuildPillarPair, BuildArchway, BuildStairs, Duplicate, RenameSelected,
         SelectPrevious, SelectNext, DeleteSelected, ResetTransform, FocusSelected,
         MoveLeft, MoveRight, MoveForward, MoveBack, RotateLeft, RotateRight, RotateX, RotateZ, ToggleSpin, FrameScene, ResetCamera, SaveView1, LoadView1, SaveView2, LoadView2,
         TogglePhysics, DropObject, LaunchObject, ResetPhysics, ToggleVisibility, ShowAllObjects,
@@ -515,6 +523,10 @@ private:
         case Action::ImportAllObj:
             importAllRequested = true;
             setStatus("IMPORTING ALL OBJ FILES");
+            break;
+        case Action::ToggleSimulation:
+            scene.toggleSimulationPaused();
+            setStatus(scene.isSimulationPaused() ? "SIMULATION PAUSED - F12 TO STEP" : "SIMULATION RESUMED");
             break;
         case Action::SpawnCube:
         case Action::SpawnSphere:
