@@ -1078,20 +1078,27 @@ void EditorUI::drawWorldSettings() {
 
 void EditorUI::drawDiagnostics() {
     if (ImGui::Begin("Diagnostics", &showDiagnostics)) {
-        const std::vector<std::string> issues = SceneDiagnostics::validateScene(scene);
-        if (issues.empty()) {
+        const Uint64 now = SDL_GetTicks64();
+        if (ImGui::Button("Refresh Checks") ||
+            diagnosticsLastRefresh == 0 ||
+            now - diagnosticsLastRefresh >= 1000) {
+            cachedDiagnostics = SceneDiagnostics::validateScene(scene);
+            cachedQualitySummary = SceneDiagnostics::qualitySummary(scene);
+            diagnosticsLastRefresh = now;
+        }
+
+        if (cachedDiagnostics.empty()) {
             ImGui::TextColored(ImVec4(0.30f, 0.82f, 0.55f, 1.0f),
                 "SCENE VALIDATION PASSED");
         } else {
             ImGui::TextColored(ImVec4(0.95f, 0.47f, 0.30f, 1.0f),
-                "%zu VALIDATION ISSUE(S)", issues.size());
-            for (const std::string& issue : issues)
+                "%zu VALIDATION ISSUE(S)", cachedDiagnostics.size());
+            for (const std::string& issue : cachedDiagnostics)
                 ImGui::BulletText("%s", issue.c_str());
         }
 
         ImGui::Separator();
-        const std::string quality = SceneDiagnostics::qualitySummary(scene);
-        ImGui::TextUnformatted(quality.c_str());
+        ImGui::TextUnformatted(cachedQualitySummary.c_str());
 
         if (ImGui::Button("Copy Full Scene Report")) {
             const std::string report = SceneDiagnostics::buildReport(scene);
