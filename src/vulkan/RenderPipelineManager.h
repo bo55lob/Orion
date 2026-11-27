@@ -12,7 +12,7 @@ public:
         VkShaderStageFlagBits stage);
     VkPipelineLayout createPipelineLayout(
         const std::vector<VkDescriptorSetLayout>& descriptorSetLayouts,
-        uint32_t pushConstantRangeCount = 0);
+        const VkPushConstantRange* pushConstantRange = nullptr);
     VkPipeline createRenderPipeline(
         VkPipelineLayout pipelineLayout,
         VkShaderModule vertexShader,
