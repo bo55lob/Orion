@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cctype>
 #include <chrono>
+#include <cstring>
 #include <filesystem>
 #include <iostream>
 #include <iomanip>
@@ -1163,9 +1164,29 @@ int main() {
 
             const Mat4& model = world;
             const Mat4 mvp = projection * view * model;
+
+            // The vertex shader only consumes the model matrix's XYZ rows for
+            // positions and normals. Its homogeneous row carries compact
+            // per-draw data without exceeding Vulkan's 128-byte minimum.
+            Mat4 shaderModel = model;
+            const Vec3 cameraForward = camera.forward();
+            shaderModel.values[3] = cameraForward.x;
+            shaderModel.values[7] = cameraForward.y;
+            shaderModel.values[11] = cameraForward.z;
+            const SceneObject& materialObject = objects[objectIndex];
+            const uint32_t roughnessByte = static_cast<uint32_t>(std::lround(
+                std::clamp(materialObject.roughness, 0.05f, 1.0f) * 255.0f));
+            const uint32_t metallicByte = static_cast<uint32_t>(std::lround(
+                std::clamp(materialObject.metallic, 0.0f, 1.0f) * 255.0f));
+            const uint32_t packedMaterial = 0x3F800000u |
+                (materialObject.materialColor & 0x7u) |
+                ((roughnessByte & 0xFFu) << 3u) |
+                ((metallicByte & 0xFFu) << 11u);
+            std::memcpy(&shaderModel.values[15], &packedMaterial, sizeof(packedMaterial));
+
             std::array<float, 32> pushData{};
             std::copy(mvp.values.begin(), mvp.values.end(), pushData.begin());
-            std::copy(model.values.begin(), model.values.end(), pushData.begin() + 16);
+            std::copy(shaderModel.values.begin(), shaderModel.values.end(), pushData.begin() + 16);
             vkCmdPushConstants(commandBuffer, pipelineLayout, VK_SHADER_STAGE_VERTEX_BIT,
                 0, static_cast<uint32_t>(sizeof(pushData)), pushData.data());
             vkCmdDrawIndexed(commandBuffer, indexCount, 1, 0, 0, 0);
