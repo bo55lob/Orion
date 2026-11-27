@@ -319,16 +319,17 @@ int main() {
             break;
         }
 
-        VkClearValue clearValue{};
-        clearValue.color = {{0.025f, 0.045f, 0.085f, 1.0f}};
+        VkClearValue clearValues[2]{};
+        clearValues[0].color = {{0.025f, 0.045f, 0.085f, 1.0f}};
+        clearValues[1].depthStencil = {1.0f, 0};
         VkRenderPassBeginInfo renderPassInfo{};
         renderPassInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
         renderPassInfo.renderPass = swapchainManager.getRenderPass();
         renderPassInfo.framebuffer = swapchainManager.getFramebuffers()[imageIndex];
         renderPassInfo.renderArea.offset = {0, 0};
         renderPassInfo.renderArea.extent = swapchainManager.getExtent();
-        renderPassInfo.clearValueCount = 1;
-        renderPassInfo.pClearValues = &clearValue;
+        renderPassInfo.clearValueCount = 2;
+        renderPassInfo.pClearValues = clearValues;
 
         vkCmdBeginRenderPass(commandBuffer, &renderPassInfo, VK_SUBPASS_CONTENTS_INLINE);
         vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, graphicsPipeline);
