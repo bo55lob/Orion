@@ -1,0 +1,133 @@
+#pragma once
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include "renderer/Vertex.h"
+
+// Dependency-free Wavefront OBJ reader. Supports positions, normals, polygon
+// faces and the v/vt/vn index forms; UVs are ignored by Orion's current vertex format.
+struct ObjMeshData {
+    std::vector<Vertex> vertices;
+    std::vector<uint32_t> indices;
+    std::string error;
+};
+
+class ObjLoader {
+public:
+    static ObjMeshData load(const std::string& path) {
+        ObjMeshData mesh;
+        std::ifstream file(path);
+        if (!file) {
+            mesh.error = "Cannot open OBJ file: " + path;
+            return mesh;
+        }
+
+        std::vector<std::array<float, 3>> positions;
+        std::vector<std::array<float, 3>> normals;
+        std::string line;
+        size_t lineNumber = 0;
+
+        auto parseIndex = [](const std::string& token, size_t count, int& result) {
+            if (token.empty()) return false;
+            try {
+                size_t used = 0;
+                const int raw = std::stoi(token, &used);
+                if (used != token.size() || raw == 0) return false;
+                const long long resolved = raw > 0 ? static_cast<long long>(raw - 1)
+                    : static_cast<long long>(count) + raw;
+                if (resolved < 0 || resolved >= static_cast<long long>(count)) return false;
+                result = static_cast<int>(resolved);
+                return true;
+            } catch (...) { return false; }
+        };
+
+        struct FaceIndex { int position = -1; int normal = -1; };
+        while (std::getline(file, line)) {
+            ++lineNumber;
+            std::istringstream stream(line);
+            std::string kind;
+            stream >> kind;
+            if (kind.empty() || kind[0] == '#') continue;
+            if (kind == "v") {
+                std::array<float, 3> p{};
+                if (!(stream >> p[0] >> p[1] >> p[2]) ||
+                    !std::isfinite(p[0]) || !std::isfinite(p[1]) || !std::isfinite(p[2])) {
+                    mesh.error = "Invalid vertex at line " + std::to_string(lineNumber);
+                    return mesh;
+                }
+                positions.push_back(p);
+            } else if (kind == "vn") {
+                std::array<float, 3> n{};
+                if (!(stream >> n[0] >> n[1] >> n[2]) ||
+                    !std::isfinite(n[0]) || !std::isfinite(n[1]) || !std::isfinite(n[2])) {
+                    mesh.error = "Invalid normal at line " + std::to_string(lineNumber);
+                    return mesh;
+                }
+                const float length = std::sqrt(n[0]*n[0] + n[1]*n[1] + n[2]*n[2]);
+                if (length > 1e-8f) { n[0] /= length; n[1] /= length; n[2] /= length; }
+                normals.push_back(n);
+            } else if (kind == "f") {
+                std::vector<FaceIndex> face;
+                std::string part;
+                while (stream >> part) {
+                    std::string pToken, nToken;
+                    const size_t firstSlash = part.find('/');
+                    if (firstSlash == std::string::npos) pToken = part;
+                    else {
+                        pToken = part.substr(0, firstSlash);
+                        const size_t secondSlash = part.find('/', firstSlash + 1);
+                        if (secondSlash != std::string::npos) nToken = part.substr(secondSlash + 1);
+                    }
+                    FaceIndex index;
+                    if (!parseIndex(pToken, positions.size(), index.position) ||
+                        (!nToken.empty() && !parseIndex(nToken, normals.size(), index.normal))) {
+                        mesh.error = "Invalid face index at line " + std::to_string(lineNumber);
+                        return mesh;
+                    }
+                    face.push_back(index);
+                }
+                if (face.size() < 3) {
+                    mesh.error = "Face has fewer than three vertices at line " + std::to_string(lineNumber);
+                    return mesh;
+                }
+                for (size_t tri = 1; tri + 1 < face.size(); ++tri) {
+                    const FaceIndex triIndices[] = {face[0], face[tri], face[tri + 1]};
+                    const auto& a = positions[triIndices[0].position];
+                    const auto& b = positions[triIndices[1].position];
+                    const auto& c = positions[triIndices[2].position];
+                    const float ab[3] = {b[0]-a[0], b[1]-a[1], b[2]-a[2]};
+                    const float ac[3] = {c[0]-a[0], c[1]-a[1], c[2]-a[2]};
+                    float normal[3] = {ab[1]*ac[2]-ab[2]*ac[1],
+                        ab[2]*ac[0]-ab[0]*ac[2], ab[0]*ac[1]-ab[1]*ac[0]};
+                    float length = std::sqrt(normal[0]*normal[0] + normal[1]*normal[1] + normal[2]*normal[2]);
+                    if (length < 1e-8f) { mesh.error = "Degenerate triangle at line " + std::to_string(lineNumber); return mesh; }
+                    for (float& value : normal) value /= length;
+                    for (const FaceIndex& idx : triIndices) {
+                        const auto& p = positions[idx.position];
+                        const auto& n = idx.normal >= 0 ? normals[idx.normal] : std::array<float,3>{normal[0],normal[1],normal[2]};
+                        mesh.vertices.push_back({{p[0],p[1],p[2]},
+                            {0.72f,0.78f,0.88f},{n[0],n[1],n[2]}});
+                        mesh.indices.push_back(static_cast<uint32_t>(mesh.indices.size()));
+                    }
+                }
+            }
+        }
+        if (mesh.vertices.empty() || mesh.indices.empty()) {
+            mesh.error = "OBJ contains no renderable faces: " + path;
+            return mesh;
+        }
+        if (mesh.vertices.size() > 3000000) {
+            mesh.vertices.clear(); mesh.indices.clear();
+            mesh.error = "OBJ exceeds Orion's current 3-million-vertex import limit.";
+            return mesh;
+        }
+        return mesh;
+    }
+};
