@@ -8,7 +8,10 @@
 
 // Lightweight CPU-side scene representation. Rendering resources remain owned
 // by the renderer, keeping scene data independent of Vulkan handles.
+enum class MeshType { Cube, Floor };
+
 struct SceneObject {
+    MeshType mesh = MeshType::Cube;
     Transform transform;
     Vec3 rotationSpeed{0.0f, 0.0f, 0.0f};
 };
@@ -17,6 +20,7 @@ class Scene {
 public:
     Scene() {
         objects = {
+            {MeshType::Floor, {{0.0f, -0.85f, 0.0f}, {0.0f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f}}, {0.0f, 0.0f, 0.0f}},
             {{{-1.35f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, {0.72f, 0.72f, 0.72f}},
                 {0.55f, 0.8f, 0.0f}},
             {{{0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f}},
