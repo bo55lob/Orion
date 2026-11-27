@@ -203,7 +203,7 @@ int main() {
     Uint64 titleUpdateTime = previousFrameTime;
     uint32_t titleFrameCount = 0;
 
-    std::cout << "Controls: WASD move, right mouse look, wheel FOV, 1/2/3 spawn, Backspace delete, Tab select object, arrows move selected, PageUp/PageDown move vertically, Q/E rotate, +/- scale, F5 save scene, F9 load scene, F1 reset scene, P pause, Shift sprint, R reset camera, Escape releases mouse or exits.\n";
+    std::cout << "Controls: WASD move, right mouse look, wheel FOV, 1/2/3 spawn, Backspace delete last, Delete remove selected, Ctrl+D duplicate selected, Tab select object, arrows move selected, PageUp/PageDown move vertically, Q/E rotate, +/- scale, F5 save scene, F9 load scene, F1 reset scene, P pause, Shift sprint, R reset camera, Escape releases mouse or exits.\n";
 
     auto recreateSwapchain = [&]() -> bool {
         int width = 0;
@@ -320,6 +320,20 @@ int main() {
                               << scene.getObjectCount() << '\n';
                 else
                     std::cout << "The floor cannot be removed.\n";
+            } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
+                event.key.keysym.sym == SDLK_DELETE) {
+                if (scene.removeSelected())
+                    std::cout << "Deleted selected object. Scene objects: "
+                              << scene.getObjectCount() << '\\n';
+                else
+                    std::cout << "Select a non-floor object before deleting.\\n";
+            } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
+                event.key.keysym.sym == SDLK_d && (event.key.keysym.mod & KMOD_CTRL)) {
+                if (scene.duplicateSelected())
+                    std::cout << "Duplicated object; the copy is now selected. Scene objects: "
+                              << scene.getObjectCount() << '\\n';
+                else
+                    std::cout << "Cannot duplicate the floor or exceed the scene object limit.\\n";
             } else if (event.type == SDL_MOUSEWHEEL) {
                 fieldOfViewDegrees = std::clamp(
                     fieldOfViewDegrees - static_cast<float>(event.wheel.y) * 3.0f,
