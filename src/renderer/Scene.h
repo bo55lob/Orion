@@ -29,6 +29,10 @@ struct SceneObject {
     int parentIndex = -1; // -1 means a root-level object; otherwise an index into Scene::objects.
     uint32_t collisionLayer = 1u;
     uint32_t collisionMask = 0xFFFFFFFFu;
+    float mass = 1.0f;
+    float restitution = 0.25f;
+    float friction = 0.65f;
+    float gravityScale = 1.0f;
 };
 
 class Scene {
@@ -199,6 +203,54 @@ public:
     static bool collisionLayersAllow(const SceneObject& a, const SceneObject& b) {
         return (a.collisionMask & b.collisionLayer) != 0 &&
             (b.collisionMask & a.collisionLayer) != 0;
+    }
+
+    float getSelectedMass() const {
+        return selectedIndex < objects.size() ? objects[selectedIndex].mass : 1.0f;
+    }
+
+    float getSelectedRestitution() const {
+        return selectedIndex < objects.size() ? objects[selectedIndex].restitution : 0.25f;
+    }
+
+    float getSelectedFriction() const {
+        return selectedIndex < objects.size() ? objects[selectedIndex].friction : 0.65f;
+    }
+
+    float getSelectedGravityScale() const {
+        return selectedIndex < objects.size() ? objects[selectedIndex].gravityScale : 1.0f;
+    }
+
+    bool adjustSelectedMass(float delta) {
+        if (selectedIndex == 0 || selectedIndex >= objects.size() ||
+            !std::isfinite(delta)) return false;
+        SceneObject& object = objects[selectedIndex];
+        object.mass = std::clamp(object.mass + delta, 0.05f, 1000.0f);
+        return true;
+    }
+
+    bool adjustSelectedRestitution(float delta) {
+        if (selectedIndex == 0 || selectedIndex >= objects.size() ||
+            !std::isfinite(delta)) return false;
+        SceneObject& object = objects[selectedIndex];
+        object.restitution = std::clamp(object.restitution + delta, 0.0f, 1.0f);
+        return true;
+    }
+
+    bool adjustSelectedFriction(float delta) {
+        if (selectedIndex == 0 || selectedIndex >= objects.size() ||
+            !std::isfinite(delta)) return false;
+        SceneObject& object = objects[selectedIndex];
+        object.friction = std::clamp(object.friction + delta, 0.0f, 1.0f);
+        return true;
+    }
+
+    bool adjustSelectedGravityScale(float delta) {
+        if (selectedIndex == 0 || selectedIndex >= objects.size() ||
+            !std::isfinite(delta)) return false;
+        SceneObject& object = objects[selectedIndex];
+        object.gravityScale = std::clamp(object.gravityScale + delta, 0.0f, 4.0f);
+        return true;
     }
 
     size_t getPhysicsBroadphaseCandidates() const { return physicsBroadphaseCandidates; }
@@ -662,7 +714,7 @@ public:
     bool save(const char* path) const {
         std::ofstream file(path, std::ios::trunc);
         if (!file) return false;
-        file << std::setprecision(9) << "ORION_SCENE 7\n" << objects.size() << '\n';
+        file << std::setprecision(9) << "ORION_SCENE 8\n" << objects.size() << '\n';
         for (const SceneObject& object : objects) {
             file << static_cast<int>(object.mesh) << ' '
                  << object.transform.position.x << ' ' << object.transform.position.y << ' ' << object.transform.position.z << ' '
@@ -673,7 +725,9 @@ public:
                  << (object.physicsEnabled ? 1 : 0) << ' '
                  << (object.visible ? 1 : 0) << ' ' << std::quoted(object.name) << ' ' << std::quoted(object.assetPath) << ' '
                  << object.parentIndex << ' ' << object.collisionLayer << ' '
-                 << object.collisionMask << '\n';
+                 << object.collisionMask << ' ' << object.mass << ' '
+                 << object.restitution << ' ' << object.friction << ' '
+                 << object.gravityScale << '\n';
         }
         return file.good();
     }
@@ -684,7 +738,7 @@ public:
         unsigned int version = 0;
         size_t count = 0;
         if (!(file >> signature >> version) || signature != "ORION_SCENE" ||
-            (version < 1 || version > 7) ||
+            (version < 1 || version > 8) ||
             !(file >> count) || count == 0 || count > 10000) return false;
 
         std::vector<SceneObject> loaded;
@@ -716,6 +770,16 @@ public:
             if (version >= 6 && !(file >> object.parentIndex)) return false;
             if (version >= 7 &&
                 !(file >> object.collisionLayer >> object.collisionMask)) return false;
+            if (version >= 8 &&
+                !(file >> object.mass >> object.restitution >> object.friction >>
+                  object.gravityScale)) return false;
+            if (!std::isfinite(object.mass) || object.mass <= 0.0f ||
+                !std::isfinite(object.restitution) || object.restitution < 0.0f ||
+                object.restitution > 1.0f ||
+                !std::isfinite(object.friction) || object.friction < 0.0f ||
+                object.friction > 1.0f ||
+                !std::isfinite(object.gravityScale) || object.gravityScale < 0.0f ||
+                object.gravityScale > 4.0f) return false;
             if (object.collisionLayer == 0 ||
                 (object.collisionLayer & (object.collisionLayer - 1u)) != 0) return false;
             if (object.parentIndex < -1 ||
@@ -762,14 +826,43 @@ public:
     }
 
     bool isSimulationPaused() const { return simulationPaused; }
-    void setSimulationPaused(bool paused) { simulationPaused = paused; }
-    void toggleSimulationPaused() { simulationPaused = !simulationPaused; }
+    void setSimulationPaused(bool paused) {
+        simulationPaused = paused;
+        simulationAccumulator = 0.0f;
+    }
+    void toggleSimulationPaused() {
+        simulationPaused = !simulationPaused;
+        simulationAccumulator = 0.0f;
+    }
     void requestSimulationStep() { singleStepRequested = true; }
 
     void update(float deltaSeconds) {
-        if (simulationPaused && !singleStepRequested) return;
+        constexpr float fixedDelta = 1.0f / 60.0f;
+        constexpr int maximumSubsteps = 4;
+
+        if (simulationPaused) {
+            if (!singleStepRequested) return;
+            singleStepRequested = false;
+            simulateStep(fixedDelta);
+            simulationAccumulator = 0.0f;
+            return;
+        }
+
         singleStepRequested = false;
-        const float dt = std::clamp(deltaSeconds, 0.0f, 0.05f);
+        simulationAccumulator += std::clamp(deltaSeconds, 0.0f, 0.25f);
+        int steps = 0;
+        while (simulationAccumulator >= fixedDelta && steps < maximumSubsteps) {
+            simulateStep(fixedDelta);
+            simulationAccumulator -= fixedDelta;
+            ++steps;
+        }
+        // Drop excess whole steps after a severe hitch rather than allowing
+        // an ever-growing backlog to make the simulation run in slow motion.
+        if (steps == maximumSubsteps && simulationAccumulator >= fixedDelta)
+            simulationAccumulator = std::fmod(simulationAccumulator, fixedDelta);
+    }
+
+    void simulateStep(float dt) {
         if (animationEnabled) {
             for (SceneObject& object : objects) {
                 object.transform.rotation.x += object.rotationSpeed.x * dt;
@@ -778,31 +871,31 @@ public:
             }
         }
 
-        // Lightweight rigid-body vertical simulation with gravity and a
-        // damped bounce against the protected floor. Physics is independent
-        // of the scene's decorative spin toggle.
         constexpr float gravity = 9.81f;
         constexpr float floorTop = -0.83f;
-        constexpr float restitution = 0.68f;
         for (SceneObject& object : objects) {
             if (!object.physicsEnabled || object.mesh == MeshType::Floor) continue;
-            object.velocity.y -= gravity * dt;
+            object.velocity.y -= gravity * object.gravityScale * dt;
+            object.transform.position.x += object.velocity.x * dt;
             object.transform.position.y += object.velocity.y * dt;
+            object.transform.position.z += object.velocity.z * dt;
 
             const Vec3 half = collisionHalfExtent(object);
             const float restingHeight = floorTop + half.y;
-            if (object.transform.position.y < restingHeight &&
-                !objects.empty() && collisionLayersAllow(object, objects[0])) {
-                object.transform.position.y = restingHeight;
-                object.velocity.y = std::abs(object.velocity.y) * restitution;
-                if (object.velocity.y < 0.65f) object.velocity.y = 0.0f;
+            if (!objects.empty() &&
+                object.transform.position.y <= restingHeight + 0.001f &&
+                collisionLayersAllow(object, objects[0])) {
+                const float penetration = std::max(0.0f, restingHeight - object.transform.position.y);
+                resolveCollisionImpulse(object, objects[0], {0.0f, 1.0f, 0.0f}, penetration);
+                if (std::abs(object.velocity.y) < 0.08f)
+                    object.velocity.y = 0.0f;
+                const float groundDamping = std::clamp(object.friction * dt * 4.0f, 0.0f, 1.0f);
+                object.velocity.x *= (1.0f - groundDamping);
+                object.velocity.z *= (1.0f - groundDamping);
             }
         }
 
-        // Sweep-and-prune broadphase: sort object AABBs by their minimum
-        // world X coordinate, then only run the full 3D overlap test for pairs
-        // whose X intervals overlap. This avoids the previous unconditional
-        // all-pairs scan in sparse scenes.
+        // Sweep-and-prune broadphase over X-axis intervals.
         physicsBroadphaseCandidates = 0;
         physicsNarrowPhaseTests = 0;
         physicsResolvedCollisions = 0;
@@ -837,9 +930,8 @@ public:
             }
         }
 
-        // Resolve only after the sweep has collected its candidates. Contact
-        // correction can move objects, so it must not mutate the bounds used
-        // to decide which pairs belong to the current broadphase pass.
+        // Resolve candidates after collection so corrections cannot invalidate
+        // the sorted interval bounds during the sweep.
         for (const auto& candidate : candidatePairs) {
             const std::size_t firstIndex = candidate.first;
             const std::size_t secondIndex = candidate.second;
@@ -872,27 +964,12 @@ public:
             if (overlapX <= 0.0f || overlapY <= 0.0f || overlapZ <= 0.0f) continue;
             ++physicsResolvedCollisions;
 
-            const bool bDynamic = b.physicsEnabled;
             if (overlapY <= overlapX && overlapY <= overlapZ) {
-                const float sign = delta.y >= 0.0f ? 1.0f : -1.0f;
-                a.transform.position.y += sign * overlapY * (bDynamic ? 0.5f : 1.0f);
-                if (bDynamic) b.transform.position.y -= sign * overlapY * 0.5f;
-                if (a.velocity.y * sign < 0.0f)
-                    a.velocity.y = std::abs(a.velocity.y) * 0.45f * sign;
-                if (bDynamic && b.velocity.y * sign > 0.0f)
-                    b.velocity.y = -std::abs(b.velocity.y) * 0.45f * sign;
+                resolveCollisionImpulse(a, b, {0.0f, delta.y >= 0.0f ? 1.0f : -1.0f, 0.0f}, overlapY);
             } else if (overlapX <= overlapZ) {
-                const float sign = delta.x >= 0.0f ? 1.0f : -1.0f;
-                a.transform.position.x += sign * overlapX * (bDynamic ? 0.5f : 1.0f);
-                if (bDynamic) b.transform.position.x -= sign * overlapX * 0.5f;
-                if (a.velocity.x * sign < 0.0f) a.velocity.x = std::abs(a.velocity.x) * 0.45f * sign;
-                if (bDynamic && b.velocity.x * sign > 0.0f) b.velocity.x = -std::abs(b.velocity.x) * 0.45f * sign;
+                resolveCollisionImpulse(a, b, {delta.x >= 0.0f ? 1.0f : -1.0f, 0.0f, 0.0f}, overlapX);
             } else {
-                const float sign = delta.z >= 0.0f ? 1.0f : -1.0f;
-                a.transform.position.z += sign * overlapZ * (bDynamic ? 0.5f : 1.0f);
-                if (bDynamic) b.transform.position.z -= sign * overlapZ * 0.5f;
-                if (a.velocity.z * sign < 0.0f) a.velocity.z = std::abs(a.velocity.z) * 0.45f * sign;
-                if (bDynamic && b.velocity.z * sign > 0.0f) b.velocity.z = -std::abs(b.velocity.z) * 0.45f * sign;
+                resolveCollisionImpulse(a, b, {0.0f, 0.0f, delta.z >= 0.0f ? 1.0f : -1.0f}, overlapZ);
             }
         }
     }
@@ -900,6 +977,91 @@ public:
     const std::vector<SceneObject>& getObjects() const { return objects; }
 
 private:
+    static void resolveCollisionImpulse(SceneObject& a, SceneObject& b,
+        Vec3 normal, float penetration) {
+        const float inverseMassA = a.physicsEnabled ? 1.0f / std::max(a.mass, 0.05f) : 0.0f;
+        const float inverseMassB = b.physicsEnabled ? 1.0f / std::max(b.mass, 0.05f) : 0.0f;
+        const float inverseMassSum = inverseMassA + inverseMassB;
+        if (inverseMassSum <= 0.0f) return;
+
+        constexpr float penetrationSlop = 0.001f;
+        constexpr float correctionPercent = 0.8f;
+        const float correctionMagnitude =
+            std::max(penetration - penetrationSlop, 0.0f) *
+            correctionPercent / inverseMassSum;
+        a.transform.position.x += normal.x * correctionMagnitude * inverseMassA;
+        a.transform.position.y += normal.y * correctionMagnitude * inverseMassA;
+        a.transform.position.z += normal.z * correctionMagnitude * inverseMassA;
+        b.transform.position.x -= normal.x * correctionMagnitude * inverseMassB;
+        b.transform.position.y -= normal.y * correctionMagnitude * inverseMassB;
+        b.transform.position.z -= normal.z * correctionMagnitude * inverseMassB;
+
+        const Vec3 relativeVelocity{
+            a.velocity.x - b.velocity.x,
+            a.velocity.y - b.velocity.y,
+            a.velocity.z - b.velocity.z
+        };
+        const float velocityAlongNormal =
+            relativeVelocity.x * normal.x +
+            relativeVelocity.y * normal.y +
+            relativeVelocity.z * normal.z;
+        if (velocityAlongNormal >= 0.0f) return;
+
+        const float restitution = std::sqrt(
+            std::clamp(a.restitution, 0.0f, 1.0f) *
+            std::clamp(b.restitution, 0.0f, 1.0f));
+        const float normalImpulseMagnitude =
+            -(1.0f + restitution) * velocityAlongNormal / inverseMassSum;
+        const Vec3 normalImpulse{
+            normal.x * normalImpulseMagnitude,
+            normal.y * normalImpulseMagnitude,
+            normal.z * normalImpulseMagnitude
+        };
+        a.velocity.x += normalImpulse.x * inverseMassA;
+        a.velocity.y += normalImpulse.y * inverseMassA;
+        a.velocity.z += normalImpulse.z * inverseMassA;
+        b.velocity.x -= normalImpulse.x * inverseMassB;
+        b.velocity.y -= normalImpulse.y * inverseMassB;
+        b.velocity.z -= normalImpulse.z * inverseMassB;
+
+        const Vec3 tangentVelocity{
+            relativeVelocity.x - velocityAlongNormal * normal.x,
+            relativeVelocity.y - velocityAlongNormal * normal.y,
+            relativeVelocity.z - velocityAlongNormal * normal.z
+        };
+        const float tangentLength = std::sqrt(
+            tangentVelocity.x * tangentVelocity.x +
+            tangentVelocity.y * tangentVelocity.y +
+            tangentVelocity.z * tangentVelocity.z);
+        if (tangentLength <= 0.00001f) return;
+        const Vec3 tangent{
+            tangentVelocity.x / tangentLength,
+            tangentVelocity.y / tangentLength,
+            tangentVelocity.z / tangentLength
+        };
+        float frictionImpulseMagnitude = -(
+            relativeVelocity.x * tangent.x +
+            relativeVelocity.y * tangent.y +
+            relativeVelocity.z * tangent.z) / inverseMassSum;
+        const float friction = std::sqrt(
+            std::clamp(a.friction, 0.0f, 1.0f) *
+            std::clamp(b.friction, 0.0f, 1.0f));
+        const float maximumFrictionImpulse = normalImpulseMagnitude * friction;
+        frictionImpulseMagnitude = std::clamp(
+            frictionImpulseMagnitude, -maximumFrictionImpulse, maximumFrictionImpulse);
+        const Vec3 frictionImpulse{
+            tangent.x * frictionImpulseMagnitude,
+            tangent.y * frictionImpulseMagnitude,
+            tangent.z * frictionImpulseMagnitude
+        };
+        a.velocity.x += frictionImpulse.x * inverseMassA;
+        a.velocity.y += frictionImpulse.y * inverseMassA;
+        a.velocity.z += frictionImpulse.z * inverseMassA;
+        b.velocity.x -= frictionImpulse.x * inverseMassB;
+        b.velocity.y -= frictionImpulse.y * inverseMassB;
+        b.velocity.z -= frictionImpulse.z * inverseMassB;
+    }
+
     static std::string defaultName(MeshType mesh, int ordinal) {
         const char* base = mesh == MeshType::Cube ? "CUBE" :
             (mesh == MeshType::Sphere ? "SPHERE" :
@@ -923,6 +1085,7 @@ private:
     size_t physicsBroadphaseCandidates = 0;
     size_t physicsNarrowPhaseTests = 0;
     size_t physicsResolvedCollisions = 0;
+    float simulationAccumulator = 0.0f;
     bool animationEnabled = true;
     bool simulationPaused = false;
     bool singleStepRequested = false;
