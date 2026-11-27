@@ -127,6 +127,8 @@ public:
         object.transform.rotation = {0.0f, 0.0f, 0.0f};
         object.transform.scale = object.mesh == MeshType::Cube
             ? Vec3{0.7f, 0.7f, 0.7f} : Vec3{1.0f, 1.0f, 1.0f};
+        object.velocity = {0.0f, 0.0f, 0.0f};
+        object.physicsEnabled = false;
     }
 
     void rotateSelectedAxis(Vec3 radians) {
