@@ -180,6 +180,7 @@ public:
         y += 36;
         addButton(width, y, "FOCUS SELECTED", Action::FocusSelected);
         addButton(width, y, "FRAME SCENE", Action::FrameScene);
+        y += 36;
         addButton(width, y, "RESET CAMERA", Action::ResetCamera);
         y += 36;
         const SceneObject* selectedForPhysics = scene.getSelectedObject();
