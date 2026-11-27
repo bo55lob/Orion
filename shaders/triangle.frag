@@ -5,10 +5,6 @@ layout(location = 1) in vec3 worldNormal;
 layout(location = 2) in vec3 worldPosition;
 layout(location = 0) out vec4 outColor;
 
-layout(push_constant) uniform MaterialPushConstants {
-    vec4 tint;
-} material;
-
 float checkerPattern(vec2 coordinate, float tileSize) {
     vec2 cell = floor(coordinate / tileSize);
     return mod(cell.x + cell.y, 2.0);
@@ -19,8 +15,7 @@ void main() {
     vec3 lightDirection = normalize(vec3(-0.45, 0.85, 0.55));
     float diffuse = max(dot(normal, lightDirection), 0.0);
     float ambient = 0.22;
-    vec3 baseColor = vertexColor * material.tint.rgb;
-    vec3 litColor = baseColor * (ambient + diffuse * 0.78);
+    vec3 litColor = vertexColor * (ambient + diffuse * 0.78);
 
     bool isFloor = vertexColor.r < 0.23 && vertexColor.g < 0.31 &&
                    vertexColor.b < 0.36 && normal.y > 0.98;
