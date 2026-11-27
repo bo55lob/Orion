@@ -128,6 +128,18 @@ public:
             mesh.error = "OBJ exceeds Orion's current 3-million-vertex import limit.";
             return mesh;
         }
+        // Centre the model and fit its longest dimension to two world units.
+        float minimum[3] = {positions[0][0], positions[0][1], positions[0][2]};
+        float maximum[3] = {minimum[0], minimum[1], minimum[2]};
+        for (const auto& p : positions) for (int axis = 0; axis < 3; ++axis) {
+            minimum[axis] = std::min(minimum[axis], p[axis]);
+            maximum[axis] = std::max(maximum[axis], p[axis]);
+        }
+        const float largest = std::max({maximum[0]-minimum[0], maximum[1]-minimum[1], maximum[2]-minimum[2]});
+        if (largest < 1e-8f) { mesh.error = "OBJ model has no measurable size."; mesh.vertices.clear(); mesh.indices.clear(); return mesh; }
+        const float scale = 2.0f / largest;
+        for (Vertex& vertex : mesh.vertices) for (int axis = 0; axis < 3; ++axis)
+            vertex.position[axis] = (vertex.position[axis] - (minimum[axis] + maximum[axis]) * 0.5f) * scale;
         return mesh;
     }
 };
