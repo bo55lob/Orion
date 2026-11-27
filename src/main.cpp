@@ -93,7 +93,8 @@ int main() {
     if (!bufferManager.initialize(device.getPhysicalDevice(), device.getDevice(),
             device.getGraphicsQueue(), device.getGraphicsQueueFamilyIndex()) ||
         !bufferManager.createCubeBuffers() ||
-        !bufferManager.createFloorBuffers()) {
+        !bufferManager.createFloorBuffers() ||
+        !bufferManager.createSphereBuffers()) {
         std::cerr << "Failed to create GPU mesh buffers.\n";
         bufferManager.shutdown();
         resourceManager.shutdown();
@@ -404,12 +405,13 @@ int main() {
         const Mat4 projection = Mat4::perspective(0.78539816339f, aspect, 0.1f, 100.0f);
         for (const SceneObject& object : scene.getObjects()) {
             const bool isFloor = object.mesh == MeshType::Floor;
-            const VkBuffer vertexBuffer = isFloor ?
-                bufferManager.getFloorVertexBuffer() : bufferManager.getVertexBuffer();
-            const VkBuffer indexBuffer = isFloor ?
-                bufferManager.getFloorIndexBuffer() : bufferManager.getIndexBuffer();
-            const uint32_t indexCount = isFloor ?
-                bufferManager.getFloorIndexCount() : bufferManager.getIndexCount();
+            const bool isSphere = object.mesh == MeshType::Sphere;
+            const VkBuffer vertexBuffer = isFloor ? bufferManager.getFloorVertexBuffer() :
+                (isSphere ? bufferManager.getSphereVertexBuffer() : bufferManager.getVertexBuffer());
+            const VkBuffer indexBuffer = isFloor ? bufferManager.getFloorIndexBuffer() :
+                (isSphere ? bufferManager.getSphereIndexBuffer() : bufferManager.getIndexBuffer());
+            const uint32_t indexCount = isFloor ? bufferManager.getFloorIndexCount() :
+                (isSphere ? bufferManager.getSphereIndexCount() : bufferManager.getIndexCount());
             const VkDeviceSize vertexOffset = 0;
             vkCmdBindVertexBuffers(commandBuffer, 0, 1, &vertexBuffer, &vertexOffset);
             vkCmdBindIndexBuffer(commandBuffer, indexBuffer, 0, VK_INDEX_TYPE_UINT32);
