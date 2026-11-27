@@ -168,6 +168,98 @@ bool SwapchainManager::initialize(VkDevice logicalDevice,
         swapchainImageViews.push_back(imageView);
     }
 
+    // Select a depth format supported for optimal-tiled depth/stencil images.
+    const VkFormat depthCandidates[] = {
+        VK_FORMAT_D32_SFLOAT,
+        VK_FORMAT_D32_SFLOAT_S8_UINT,
+        VK_FORMAT_D24_UNORM_S8_UINT
+    };
+    for (const VkFormat candidate : depthCandidates) {
+        VkFormatProperties properties{};
+        vkGetPhysicalDeviceFormatProperties(physicalDevice, candidate, &properties);
+        if ((properties.optimalTilingFeatures & VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT) != 0) {
+            depthFormat = candidate;
+            break;
+        }
+    }
+    if (depthFormat == VK_FORMAT_UNDEFINED) {
+        std::cerr << "No supported depth attachment format was found.\n";
+        shutdown();
+        return false;
+    }
+
+    VkImageCreateInfo depthImageInfo{};
+    depthImageInfo.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
+    depthImageInfo.imageType = VK_IMAGE_TYPE_2D;
+    depthImageInfo.extent = { extent.width, extent.height, 1 };
+    depthImageInfo.mipLevels = 1;
+    depthImageInfo.arrayLayers = 1;
+    depthImageInfo.format = depthFormat;
+    depthImageInfo.tiling = VK_IMAGE_TILING_OPTIMAL;
+    depthImageInfo.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    depthImageInfo.usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
+    depthImageInfo.samples = VK_SAMPLE_COUNT_1_BIT;
+    depthImageInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+
+    result = vkCreateImage(device, &depthImageInfo, nullptr, &depthImage);
+    if (result != VK_SUCCESS) {
+        std::cerr << "vkCreateImage for depth buffer failed: " << result << '\n';
+        shutdown();
+        return false;
+    }
+
+    VkMemoryRequirements depthMemoryRequirements{};
+    vkGetImageMemoryRequirements(device, depthImage, &depthMemoryRequirements);
+    VkPhysicalDeviceMemoryProperties memoryProperties{};
+    vkGetPhysicalDeviceMemoryProperties(physicalDevice, &memoryProperties);
+    uint32_t depthMemoryType = UINT32_MAX;
+    for (uint32_t i = 0; i < memoryProperties.memoryTypeCount; ++i) {
+        if ((depthMemoryRequirements.memoryTypeBits & (1u << i)) != 0 &&
+            (memoryProperties.memoryTypes[i].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) != 0) {
+            depthMemoryType = i;
+            break;
+        }
+    }
+    if (depthMemoryType == UINT32_MAX) {
+        std::cerr << "No compatible device-local memory type for the depth buffer.\n";
+        shutdown();
+        return false;
+    }
+
+    VkMemoryAllocateInfo depthAllocationInfo{};
+    depthAllocationInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+    depthAllocationInfo.allocationSize = depthMemoryRequirements.size;
+    depthAllocationInfo.memoryTypeIndex = depthMemoryType;
+    result = vkAllocateMemory(device, &depthAllocationInfo, nullptr, &depthImageMemory);
+    if (result != VK_SUCCESS) {
+        std::cerr << "Depth buffer memory allocation failed: " << result << '\n';
+        shutdown();
+        return false;
+    }
+    result = vkBindImageMemory(device, depthImage, depthImageMemory, 0);
+    if (result != VK_SUCCESS) {
+        std::cerr << "Binding depth buffer memory failed: " << result << '\n';
+        shutdown();
+        return false;
+    }
+
+    VkImageViewCreateInfo depthViewInfo{};
+    depthViewInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+    depthViewInfo.image = depthImage;
+    depthViewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
+    depthViewInfo.format = depthFormat;
+    depthViewInfo.subresourceRange.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
+    depthViewInfo.subresourceRange.baseMipLevel = 0;
+    depthViewInfo.subresourceRange.levelCount = 1;
+    depthViewInfo.subresourceRange.baseArrayLayer = 0;
+    depthViewInfo.subresourceRange.layerCount = 1;
+    result = vkCreateImageView(device, &depthViewInfo, nullptr, &depthImageView);
+    if (result != VK_SUCCESS) {
+        std::cerr << "Creating depth buffer image view failed: " << result << '\n';
+        shutdown();
+        return false;
+    }
+
     VkAttachmentDescription colorAttachment{};
     colorAttachment.format = swapchainImageFormat;
     colorAttachment.samples = VK_SAMPLE_COUNT_1_BIT;
@@ -178,14 +270,29 @@ bool SwapchainManager::initialize(VkDevice logicalDevice,
     colorAttachment.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
     colorAttachment.finalLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
 
+    VkAttachmentDescription depthAttachment{};
+    depthAttachment.format = depthFormat;
+    depthAttachment.samples = VK_SAMPLE_COUNT_1_BIT;
+    depthAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+    depthAttachment.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+    depthAttachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+    depthAttachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+    depthAttachment.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    depthAttachment.finalLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+
     VkAttachmentReference colorAttachmentRef{};
     colorAttachmentRef.attachment = 0;
     colorAttachmentRef.layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+
+    VkAttachmentReference depthAttachmentRef{};
+    depthAttachmentRef.attachment = 1;
+    depthAttachmentRef.layout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
 
     VkSubpassDescription subpass{};
     subpass.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
     subpass.colorAttachmentCount = 1;
     subpass.pColorAttachments = &colorAttachmentRef;
+    subpass.pDepthStencilAttachment = &depthAttachmentRef;
 
     VkSubpassDependency dependency{};
     dependency.srcSubpass = VK_SUBPASS_EXTERNAL;
@@ -196,8 +303,9 @@ bool SwapchainManager::initialize(VkDevice logicalDevice,
 
     VkRenderPassCreateInfo renderPassInfo{};
     renderPassInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO;
-    renderPassInfo.attachmentCount = 1;
-    renderPassInfo.pAttachments = &colorAttachment;
+    const VkAttachmentDescription attachments[] = { colorAttachment, depthAttachment };
+    renderPassInfo.attachmentCount = 2;
+    renderPassInfo.pAttachments = attachments;
     renderPassInfo.subpassCount = 1;
     renderPassInfo.pSubpasses = &subpass;
     renderPassInfo.dependencyCount = 1;
@@ -215,8 +323,9 @@ bool SwapchainManager::initialize(VkDevice logicalDevice,
         VkFramebufferCreateInfo framebufferInfo{};
         framebufferInfo.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
         framebufferInfo.renderPass = renderPass;
-        framebufferInfo.attachmentCount = 1;
-        framebufferInfo.pAttachments = &imageView;
+        const VkImageView attachments[] = { imageView, depthImageView };
+        framebufferInfo.attachmentCount = 2;
+        framebufferInfo.pAttachments = attachments;
         framebufferInfo.width = extent.width;
         framebufferInfo.height = extent.height;
         framebufferInfo.layers = 1;
@@ -250,6 +359,9 @@ void SwapchainManager::shutdown() {
             if (framebuffer != VK_NULL_HANDLE) vkDestroyFramebuffer(device, framebuffer, nullptr);
         for (VkImageView imageView : swapchainImageViews)
             if (imageView != VK_NULL_HANDLE) vkDestroyImageView(device, imageView, nullptr);
+        if (depthImageView != VK_NULL_HANDLE) vkDestroyImageView(device, depthImageView, nullptr);
+        if (depthImage != VK_NULL_HANDLE) vkDestroyImage(device, depthImage, nullptr);
+        if (depthImageMemory != VK_NULL_HANDLE) vkFreeMemory(device, depthImageMemory, nullptr);
         if (renderPass != VK_NULL_HANDLE) vkDestroyRenderPass(device, renderPass, nullptr);
         if (swapchain != VK_NULL_HANDLE) vkDestroySwapchainKHR(device, swapchain, nullptr);
     }
@@ -257,6 +369,10 @@ void SwapchainManager::shutdown() {
     swapchainImageViews.clear();
     swapchainImages.clear();
     renderPass = VK_NULL_HANDLE;
+    depthFormat = VK_FORMAT_UNDEFINED;
+    depthImageView = VK_NULL_HANDLE;
+    depthImage = VK_NULL_HANDLE;
+    depthImageMemory = VK_NULL_HANDLE;
     swapchain = VK_NULL_HANDLE;
     swapchainImageFormat = VK_FORMAT_UNDEFINED;
     extent = {};
