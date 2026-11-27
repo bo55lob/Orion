@@ -1045,7 +1045,7 @@ int main() {
         size_t renderedTriangles = 0;
         for (size_t objectIndex = 0; objectIndex < scene.getObjects().size(); ++objectIndex) {
             const SceneObject& object = scene.getObjects()[objectIndex];
-            if (!object.visible) continue;
+            if (!scene.isVisibleInHierarchy(objectIndex)) continue;
             const Vec3 worldPosition = scene.worldPosition(objectIndex);
             const Vec3 worldScale = scene.worldScale(objectIndex);
             if (object.mesh != MeshType::Floor &&
@@ -1164,8 +1164,8 @@ int main() {
             }
             if (frameSampleCount > 0) averageWorkMs /= static_cast<double>(frameSampleCount);
             size_t visibleObjects = 0;
-            for (const SceneObject& object : scene.getObjects()) {
-                if (object.visible) ++visibleObjects;
+            for (size_t objectIndex = 0; objectIndex < scene.getObjects().size(); ++objectIndex) {
+                if (scene.isVisibleInHierarchy(objectIndex)) ++visibleObjects;
             }
             std::ostringstream diagnostics;
             diagnostics << std::fixed << std::setprecision(1)
