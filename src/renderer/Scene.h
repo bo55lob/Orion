@@ -1,0 +1,41 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <vector>
+
+#include "renderer/Transform.h"
+
+// Lightweight CPU-side scene representation. Rendering resources remain owned
+// by the renderer, keeping scene data independent of Vulkan handles.
+struct SceneObject {
+    Transform transform;
+    Vec3 rotationSpeed{0.0f, 0.0f, 0.0f};
+};
+
+class Scene {
+public:
+    Scene() {
+        objects = {
+            {{{-1.35f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, {0.72f, 0.72f, 0.72f}},
+                {0.55f, 0.8f, 0.0f}},
+            {{{0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f}},
+                {0.3f, -0.65f, 0.15f}},
+            {{{1.35f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, {0.72f, 0.72f, 0.72f}},
+                {-0.45f, 0.5f, 0.0f}}
+        };
+    }
+
+    void update(float deltaSeconds) {
+        for (SceneObject& object : objects) {
+            object.transform.rotation.x += object.rotationSpeed.x * deltaSeconds;
+            object.transform.rotation.y += object.rotationSpeed.y * deltaSeconds;
+            object.transform.rotation.z += object.rotationSpeed.z * deltaSeconds;
+        }
+    }
+
+    const std::vector<SceneObject>& getObjects() const { return objects; }
+
+private:
+    std::vector<SceneObject> objects;
+};
