@@ -403,7 +403,8 @@ int main() {
 
     std::cout << "Use the clickable Orion Editor window for scene creation, selection, transforms, history, and save/load.\n"
               << "F6 imports next OBJ, F7 imports all OBJ files. F11 pauses/resumes simulation; F12 advances one frame while paused. F5 saves, F9 loads scene and restores its OBJ assets.\n"
-              << "F8 isolates the selected object. Ctrl+Shift+H inverts object visibility. Home grounds the selected object. Ctrl+F1 validates the scene.\n"              << "Select a child, then its parent: Ctrl+P attaches the previous selection. Ctrl+Shift+P unparents the current selection.\n"
+              << "F8 isolates the selected object. Ctrl+Shift+H inverts object visibility. Home grounds the selected object. F1 resets the scene; Ctrl+F1 validates it.\n"
+              << "Select a child, then its parent: Ctrl+P attaches the previous selection. Ctrl+Shift+P unparents the current selection.\n"
               << "Ctrl+F5 manually reloads compiled SPIR-V shaders. Rebuild shader sources while Orion runs for automatic hot reload.\n"
               << "Ctrl+Shift+X/Y/Z aligns the selected object to the matching world origin axis. Ctrl+Shift+R resets rotation; Ctrl+Shift+S resets scale.\n"
               << "Ctrl+Shift+M mirrors across world X; Ctrl+Shift+N mirrors across world Z. Ctrl+Shift+T rotates 90 degrees. Ctrl+Shift+D creates a four-copy row.\n"
