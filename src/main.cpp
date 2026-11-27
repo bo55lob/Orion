@@ -319,6 +319,7 @@ int main() {
               << "F8 isolates the selected object. Ctrl+Shift+H inverts object visibility. Home grounds the selected object.\n"
               << "Ctrl+Shift+X/Y/Z aligns the selected object to the matching world origin axis. Ctrl+Shift+R resets rotation; Ctrl+Shift+S resets scale.\n"
               << "Ctrl+Shift+M mirrors across world X; Ctrl+Shift+N mirrors across world Z. Ctrl+Shift+T rotates 90 degrees. Ctrl+Shift+D creates a four-copy row.\n"
+              << "Ctrl+Alt+G creates a 3x3 grid; Ctrl+Alt+V creates a vertical stack; Ctrl+Alt+R creates a radial array. Ctrl+Alt+F stops selected motion. F1 validates scene data.\n"
               << "F10 shows/hides the editor. Viewport navigation: WASD, right mouse to look, wheel to change FOV, Shift to sprint, R to reset camera, Escape to release mouse or exit.\n";
 
     auto recreateSwapchain = [&]() -> bool {
@@ -580,6 +581,45 @@ int main() {
                 std::cout << (created > 0 ? "Created " + std::to_string(created) +
                     " copies in a linear X-axis array.\n" : "Could not create array; select an object and check the object limit.\n");
                 editorUI.draw();
+            } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
+                (event.key.keysym.mod & KMOD_CTRL) && (event.key.keysym.mod & KMOD_ALT) &&
+                event.key.keysym.sym == SDLK_g) {
+                sceneHistory.record(scene);
+                const size_t created = scene.createSelectedGrid(3, 3, 1.5f);
+                std::cout << (created > 0 ? "Created 3x3 object grid (" + std::to_string(created) +
+                    " copies).\n" : "Could not create grid; select an object and check the object limit.\n");
+                editorUI.draw();
+            } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
+                (event.key.keysym.mod & KMOD_CTRL) && (event.key.keysym.mod & KMOD_ALT) &&
+                event.key.keysym.sym == SDLK_v) {
+                sceneHistory.record(scene);
+                const size_t created = scene.createSelectedVerticalStack(5, 1.25f);
+                std::cout << (created > 0 ? "Created vertical stack (" + std::to_string(created) +
+                    " copies).\n" : "Could not create stack; select an object and check the object limit.\n");
+                editorUI.draw();
+            } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
+                (event.key.keysym.mod & KMOD_CTRL) && (event.key.keysym.mod & KMOD_ALT) &&
+                event.key.keysym.sym == SDLK_r) {
+                sceneHistory.record(scene);
+                const size_t created = scene.createSelectedRadialArray(8, 3.0f);
+                std::cout << (created > 0 ? "Created radial array (" + std::to_string(created) +
+                    " copies).\n" : "Could not create radial array; select an object and check the object limit.\n");
+                editorUI.draw();
+            } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
+                (event.key.keysym.mod & KMOD_CTRL) && (event.key.keysym.mod & KMOD_ALT) &&
+                event.key.keysym.sym == SDLK_f) {
+                sceneHistory.record(scene);
+                std::cout << (scene.stopSelectedMotion()
+                    ? "Stopped selected object rotation and physics motion.\n"
+                    : "Select a non-floor object first.\n");
+                editorUI.draw();
+            } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
+                event.key.keysym.sym == SDLK_F1) {
+                const auto issues = SceneDiagnostics::validateScene(scene);
+                std::cout << "\nORION SCENE VALIDATION: "
+                          << (issues.empty() ? "PASS" : std::to_string(issues.size()) + " ISSUE(S)") << '\n';
+                for (const std::string& issue : issues) std::cout << "[!] " << issue << '\n';
+                if (issues.empty()) std::cout << "No invalid transforms or protected-floor issues detected.\n";
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 event.key.keysym.sym == SDLK_F2) {
                 std::cout << SceneDiagnostics::buildReport(scene);
