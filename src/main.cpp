@@ -13,6 +13,7 @@
 #include "vulkan/ResourceManager.h"
 #include "vulkan/BufferManager.h"
 #include "renderer/Math.h"
+#include "renderer/Transform.h"
 #include "window/WindowManager.h"
 
 namespace {
@@ -359,14 +360,19 @@ int main() {
         const float elapsedSeconds = static_cast<float>(SDL_GetTicks64()) / 1000.0f;
         const float aspect = static_cast<float>(swapchainManager.getExtent().width) /
             static_cast<float>(swapchainManager.getExtent().height);
-        const Mat4 model = Mat4::rotationY(elapsedSeconds * 0.8f) *
-            Mat4::rotationX(elapsedSeconds * 0.35f);
-        const Mat4 view = Mat4::lookAt({2.4f, 1.8f, 3.2f}, {0.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f});
+        const Mat4 view = Mat4::lookAt({4.4f, 3.0f, 6.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f});
         const Mat4 projection = Mat4::perspective(0.78539816339f, aspect, 0.1f, 100.0f);
-        const Mat4 mvp = projection * view * model;
-        vkCmdPushConstants(commandBuffer, pipelineLayout, VK_SHADER_STAGE_VERTEX_BIT,
-            0, sizeof(float) * 16, mvp.values.data());
-        vkCmdDrawIndexed(commandBuffer, bufferManager.getIndexCount(), 1, 0, 0, 0);
+        const std::array<Transform, 3> transforms{{
+            {{-1.35f, 0.0f, 0.0f}, {elapsedSeconds * 0.55f, elapsedSeconds * 0.8f, 0.0f}, {0.72f, 0.72f, 0.72f}},
+            {{ 0.0f, 0.0f, 0.0f}, {elapsedSeconds * 0.3f, -elapsedSeconds * 0.65f, elapsedSeconds * 0.15f}, {1.0f, 1.0f, 1.0f}},
+            {{ 1.35f, 0.0f, 0.0f}, {-elapsedSeconds * 0.45f, elapsedSeconds * 0.5f, 0.0f}, {0.72f, 0.72f, 0.72f}}
+        }};
+        for (const Transform& transform : transforms) {
+            const Mat4 mvp = projection * view * transform.modelMatrix();
+            vkCmdPushConstants(commandBuffer, pipelineLayout, VK_SHADER_STAGE_VERTEX_BIT,
+                0, sizeof(float) * 16, mvp.values.data());
+            vkCmdDrawIndexed(commandBuffer, bufferManager.getIndexCount(), 1, 0, 0, 0);
+        }
         vkCmdEndRenderPass(commandBuffer);
 
         result = vkEndCommandBuffer(commandBuffer);
