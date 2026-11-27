@@ -353,9 +353,11 @@ bool SwapchainManager::initialize(VkDevice logicalDevice,
         VkFramebufferCreateInfo framebufferInfo{};
         framebufferInfo.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
         framebufferInfo.renderPass = renderPass;
-        const VkImageView attachments[] = { imageView, depthImageViews[framebuffers.size()] };
+        const VkImageView framebufferAttachments[] = {
+            imageView, depthImageViews[framebuffers.size()]
+        };
         framebufferInfo.attachmentCount = 2;
-        framebufferInfo.pAttachments = attachments;
+        framebufferInfo.pAttachments = framebufferAttachments;
         framebufferInfo.width = extent.width;
         framebufferInfo.height = extent.height;
         framebufferInfo.layers = 1;
