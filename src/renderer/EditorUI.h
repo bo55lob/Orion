@@ -222,6 +222,7 @@ public:
         const char* stepLabel = stepMode == 0 ? "STEP: FINE" :
             (stepMode == 1 ? "STEP: NORMAL" : "STEP: LARGE");
         addButton(width, y, stepLabel, Action::CycleStepMode);
+        addButton(width, y, "SNAP SELECTED", Action::SnapSelected);
         y += 28;
 
         section(width, y, "HISTORY & SCENE");
@@ -249,7 +250,7 @@ private:
         SelectPrevious, SelectNext, DeleteSelected, ResetTransform, FocusSelected,
         MoveLeft, MoveRight, MoveForward, MoveBack, RotateLeft, RotateRight, RotateX, RotateZ, ToggleSpin, FrameScene, ResetCamera,
         TogglePhysics, DropObject, LaunchObject, ResetPhysics, ToggleVisibility, ShowAllObjects,
-        ScaleDown, ScaleUp, CycleStepMode, Undo, Redo, Save, Load, ResetScene, ToggleAnimation
+        ScaleDown, ScaleUp, CycleStepMode, SnapSelected, Undo, Redo, Save, Load, ResetScene, ToggleAnimation
     };
 
     struct Button { int x, y, w, h; std::string label; Action action; };
@@ -510,6 +511,14 @@ private:
             stepMode = (stepMode + 1) % 3;
             setStatus(stepMode == 0 ? "FINE TRANSFORM STEPS" :
                 (stepMode == 1 ? "NORMAL TRANSFORM STEPS" : "LARGE TRANSFORM STEPS"));
+            break;
+        case Action::SnapSelected:
+            if (scene.getSelectedIndex() == 0 || !scene.getSelectedObject()) {
+                setStatus("SELECT AN OBJECT FIRST");
+            } else {
+                history.record(scene);
+                setStatus(scene.snapSelectedTransform() ? "POSITION, ROTATION AND SCALE SNAPPED" : "SNAP FAILED");
+            }
             break;
         case Action::Undo: setStatus(history.undo(scene) ? "UNDO COMPLETE" : "NOTHING TO UNDO"); break;
         case Action::Redo: setStatus(history.redo(scene) ? "REDO COMPLETE" : "NOTHING TO REDO"); break;
