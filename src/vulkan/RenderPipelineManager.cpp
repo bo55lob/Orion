@@ -227,9 +227,16 @@ VkPipeline RenderPipelineManager::createRenderPipeline(
     return renderPipeline;
 }
 
+void RenderPipelineManager::destroyRenderPipeline() {
+    if (device != VK_NULL_HANDLE && renderPipeline != VK_NULL_HANDLE) {
+        vkDestroyPipeline(device, renderPipeline, nullptr);
+    }
+    renderPipeline = VK_NULL_HANDLE;
+}
+
 void RenderPipelineManager::shutdown() {
     if (device != VK_NULL_HANDLE) {
-        if (renderPipeline != VK_NULL_HANDLE) vkDestroyPipeline(device, renderPipeline, nullptr);
+        destroyRenderPipeline();
         if (pipelineLayout != VK_NULL_HANDLE) vkDestroyPipelineLayout(device, pipelineLayout, nullptr);
         if (vertexShaderModule != VK_NULL_HANDLE) vkDestroyShaderModule(device, vertexShaderModule, nullptr);
         if (fragmentShaderModule != VK_NULL_HANDLE) vkDestroyShaderModule(device, fragmentShaderModule, nullptr);
