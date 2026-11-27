@@ -86,6 +86,19 @@ public:
         if (event.type == SDL_MOUSEBUTTONDOWN && event.button.button == SDL_BUTTON_LEFT) {
             mouseX = event.button.x;
             mouseY = event.button.y;
+            const auto& objects = scene.getObjects();
+            const size_t visibleRows = 3;
+            const size_t first = objects.size() > visibleRows ? objects.size() - visibleRows : 0;
+            if (mouseY >= 94 && mouseY < 160) {
+                const int row = (mouseY - 94) / 21;
+                const size_t index = first + static_cast<size_t>(row);
+                if (row >= 0 && index < objects.size()) {
+                    scene.selectIndex(index);
+                    setStatus("SELECTED " + meshName(objects[index].mesh));
+                    draw();
+                    return true;
+                }
+            }
             for (const Button& button : buttons) {
                 if (mouseX >= button.x && mouseX < button.x + button.w &&
                     mouseY >= button.y && mouseY < button.y + button.h) {
@@ -145,6 +158,9 @@ public:
         y += 36;
         addButton(width, y, "DELETE OBJECT", Action::DeleteSelected);
         addButton(width, y, "RESET TRANSFORM", Action::ResetTransform);
+        y += 36;
+        addButton(width, y, "FOCUS SELECTED", Action::FocusSelected);
+        addButton(width, y, "DUPLICATE", Action::Duplicate);
         y += 22;
 
         section(width, y, "TRANSFORM");
@@ -193,7 +209,7 @@ public:
 private:
     enum class Action {
         SpawnCube, SpawnSphere, SpawnCylinder, Duplicate,
-        SelectPrevious, SelectNext, DeleteSelected, ResetTransform,
+        SelectPrevious, SelectNext, DeleteSelected, ResetTransform, FocusSelected,
         MoveLeft, MoveRight, MoveForward, MoveBack, RotateLeft, RotateRight,
         TogglePhysics, DropObject, LaunchObject, ResetPhysics,
         ScaleDown, ScaleUp, Undo, Redo, Save, Load, ResetScene, ToggleAnimation
@@ -352,6 +368,16 @@ private:
             break;
         case Action::ResetTransform:
             history.record(scene); scene.resetSelectedTransform(); setStatus("TRANSFORM RESET"); break;
+        case Action::FocusSelected: {
+            const SceneObject* selected = scene.getSelectedObject();
+            if (!selected || scene.getSelectedIndex() == 0) {
+                setStatus("SELECT AN OBJECT FIRST");
+            } else {
+                camera.focusOn(selected->transform.position);
+                setStatus("CAMERA FOCUSED");
+            }
+            break;
+        }
         case Action::MoveLeft: history.record(scene); scene.moveSelected({-moveStep,0,0}); setStatus("MOVED LEFT"); break;
         case Action::MoveRight: history.record(scene); scene.moveSelected({moveStep,0,0}); setStatus("MOVED RIGHT"); break;
         case Action::MoveForward: history.record(scene); scene.moveSelected({0,0,-moveStep}); setStatus("MOVED FORWARD"); break;
