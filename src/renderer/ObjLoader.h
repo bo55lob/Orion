@@ -111,7 +111,7 @@ public:
                     for (float& value : normal) value /= length;
                     for (const FaceIndex& idx : triIndices) {
                         const auto& p = positions[idx.position];
-                        const auto& n = idx.normal >= 0 ? normals[idx.normal] : std::array<float,3>{normal[0],normal[1],normal[2]};
+                        const std::array<float, 3> n = idx.normal >= 0 ? normals[idx.normal] : std::array<float,3>{normal[0],normal[1],normal[2]};
                         mesh.vertices.push_back({{p[0],p[1],p[2]},
                             {0.72f,0.78f,0.88f},{n[0],n[1],n[2]}});
                         mesh.indices.push_back(static_cast<uint32_t>(mesh.indices.size()));
