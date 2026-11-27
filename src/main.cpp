@@ -164,6 +164,7 @@ int main() {
             if (semaphore != VK_NULL_HANDLE) vkDestroySemaphore(device.getDevice(), semaphore, nullptr);
         for (VkSemaphore semaphore : imageAvailableSemaphores)
             if (semaphore != VK_NULL_HANDLE) vkDestroySemaphore(device.getDevice(), semaphore, nullptr);
+        bufferManager.shutdown();
         resourceManager.shutdown();
         pipelineManager.shutdown();
         commandBufferPool.shutdown();
