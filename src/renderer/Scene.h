@@ -14,7 +14,7 @@
 
 // Lightweight CPU-side scene representation. Rendering resources remain owned
 // by the renderer, keeping scene data independent of Vulkan handles.
-enum class MeshType { Cube, Floor, Sphere, Cylinder };
+enum class MeshType { Cube, Floor, Sphere, Cylinder, Imported };
 
 struct SceneObject {
     MeshType mesh = MeshType::Cube;
@@ -24,6 +24,7 @@ struct SceneObject {
     bool physicsEnabled = false;
     bool visible = true;
     std::string name;
+    std::string assetPath;
 };
 
 class Scene {
@@ -70,6 +71,14 @@ public:
         object.name = defaultName(mesh, ordinal);
         objects.push_back(std::move(object));
         selectedIndex = objects.size() - 1;
+    }
+
+    void addImportedObject(const std::string& path, Vec3 position) {
+        addObject(MeshType::Imported, position, {1.0f, 1.0f, 1.0f});
+        if (!objects.empty()) {
+            objects.back().assetPath = path;
+            objects.back().name = "IMPORTED MODEL";
+        }
     }
 
     // Add a primitive with an explicit initial scale, used by editor prefab builders.
@@ -266,7 +275,7 @@ public:
     bool save(const char* path) const {
         std::ofstream file(path, std::ios::trunc);
         if (!file) return false;
-        file << std::setprecision(9) << "ORION_SCENE 4\n" << objects.size() << '\n';
+        file << std::setprecision(9) << "ORION_SCENE 5\n" << objects.size() << '\n';
         for (const SceneObject& object : objects) {
             file << static_cast<int>(object.mesh) << ' '
                  << object.transform.position.x << ' ' << object.transform.position.y << ' ' << object.transform.position.z << ' '
@@ -275,7 +284,7 @@ public:
                  << object.rotationSpeed.x << ' ' << object.rotationSpeed.y << ' ' << object.rotationSpeed.z << ' '
                  << object.velocity.x << ' ' << object.velocity.y << ' ' << object.velocity.z << ' '
                  << (object.physicsEnabled ? 1 : 0) << ' '
-                 << (object.visible ? 1 : 0) << ' ' << std::quoted(object.name) << '\n';
+                 << (object.visible ? 1 : 0) << ' ' << std::quoted(object.name) << ' ' << std::quoted(object.assetPath) << '\n';
         }
         return file.good();
     }
@@ -286,7 +295,7 @@ public:
         unsigned int version = 0;
         size_t count = 0;
         if (!(file >> signature >> version) || signature != "ORION_SCENE" ||
-            (version < 1 || version > 4) ||
+            (version < 1 || version > 5) ||
             !(file >> count) || count == 0 || count > 10000) return false;
 
         std::vector<SceneObject> loaded;
@@ -314,7 +323,8 @@ public:
                 if (!(file >> std::quoted(object.name))) return false;
                 if (object.name.size() > 32 || object.name.empty()) return false;
             }
-            if (meshValue < 0 || meshValue > static_cast<int>(MeshType::Cylinder)) return false;
+            if (version >= 5 && !(file >> std::quoted(object.assetPath))) return false;
+            if (meshValue < 0 || meshValue > static_cast<int>(MeshType::Imported)) return false;
             object.mesh = static_cast<MeshType>(meshValue);
             if (version < 4) object.name = defaultName(object.mesh, static_cast<int>(i + 1));
             const float values[] = {
@@ -425,7 +435,8 @@ private:
     static std::string defaultName(MeshType mesh, int ordinal) {
         const char* base = mesh == MeshType::Cube ? "CUBE" :
             (mesh == MeshType::Sphere ? "SPHERE" :
-            (mesh == MeshType::Cylinder ? "CYLINDER" : "FLOOR"));
+            (mesh == MeshType::Cylinder ? "CYLINDER" :
+            (mesh == MeshType::Imported ? "IMPORTED" : "FLOOR")));
         return std::string(base) + " " + std::to_string(ordinal);
     }
 
