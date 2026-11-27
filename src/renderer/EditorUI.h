@@ -167,12 +167,20 @@ public:
                     return true;
                 }
             }
-            for (const Button& button : buttons) {
-                if (mouseX >= button.x && mouseX < button.x + button.w &&
-                    mouseY >= button.y && mouseY < button.y + button.h) {
-                    execute(button.action);
-                    draw();
-                    break;
+            int currentWidth = 0, currentHeight = 0;
+            SDL_GetWindowSize(window, &currentWidth, &currentHeight);
+            const bool inToolViewport = mouseY >= 228 && mouseY < currentHeight - 80 &&
+                mouseX >= 12 && mouseX < currentWidth - 12;
+            const bool inFixedControls = (mouseY >= 72 && mouseY < 90) ||
+                (mouseY >= 204 && mouseY < 222);
+            if (inToolViewport || inFixedControls) {
+                for (const Button& button : buttons) {
+                    if (mouseX >= button.x && mouseX < button.x + button.w &&
+                        mouseY >= button.y && mouseY < button.y + button.h) {
+                        execute(button.action);
+                        draw();
+                        break;
+                    }
                 }
             }
             return true;
@@ -182,7 +190,7 @@ public:
     }
 
     void draw() {
-        if (!available || !SDL_GetWindowFlags(window)) return;
+        if (!available || (SDL_GetWindowFlags(window) & SDL_WINDOW_HIDDEN)) return;
         int width = 0, height = 0;
         SDL_GetRendererOutputSize(renderer, &width, &height);
         if (width <= 0 || height <= 0) return;
@@ -542,6 +550,13 @@ private:
     }
 
     void buildPrefab(Action action) {
+        const size_t requiredObjects = action == Action::BuildCubeStack ? 4 :
+            (action == Action::BuildPillarPair ? 2 :
+            (action == Action::BuildArchway ? 3 : 5));
+        if (scene.getObjectCount() + requiredObjects > 10000) {
+            setStatus("SCENE OBJECT LIMIT REACHED");
+            return;
+        }
         const Vec3 forward = camera.forward();
         const Vec3 right = camera.right();
         const Vec3 anchor{
@@ -603,8 +618,8 @@ private:
             const Vec3 position{camera.position.x + forward.x * 3.0f,
                 camera.position.y + forward.y * 3.0f, camera.position.z + forward.z * 3.0f};
             history.record(scene);
-            scene.addObject(mesh, position);
-            setStatus("OBJECT CREATED");
+            setStatus(scene.addObject(mesh, position)
+                ? "OBJECT CREATED" : "SCENE OBJECT LIMIT REACHED");
             break;
         }
         case Action::RenameSelected: {
@@ -756,12 +771,23 @@ private:
                 setStatus("UNPARENT BEFORE USING INDEPENDENT PHYSICS");
             } else {
                 history.record(scene);
-                if (action == Action::TogglePhysics)
-                    setStatus(scene.toggleSelectedPhysics() ? "PHYSICS ENABLED" : "PHYSICS DISABLED");
-                else if (action == Action::DropObject)
+                if (action == Action::TogglePhysics) {
+                    if (scene.getSelectedObject()->physicsEnabled) {
+                        scene.toggleSelectedPhysics();
+                        setStatus("PHYSICS DISABLED");
+                    } else if (scene.hasChildren(scene.getSelectedIndex())) {
+                        setStatus("REMOVE CHILDREN BEFORE ENABLING PHYSICS");
+                    } else {
+                        setStatus(scene.toggleSelectedPhysics()
+                            ? "PHYSICS ENABLED" : "PHYSICS COULD NOT BE ENABLED");
+                    }
+                } else if (scene.hasChildren(scene.getSelectedIndex())) {
+                    setStatus("REMOVE CHILDREN BEFORE DYNAMIC PHYSICS");
+                } else if (action == Action::DropObject) {
                     setStatus(scene.dropSelectedObject() ? "DROPPED - GRAVITY ENABLED" : "DROP FAILED");
-                else
+                } else {
                     setStatus(scene.launchSelectedObject() ? "OBJECT TOSSED" : "TOSS FAILED");
+                }
             }
             break;
         case Action::ResetPhysics:
