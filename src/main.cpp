@@ -215,6 +215,40 @@ int main() {
     } else {
         std::cerr << "Could not create Orion Editor window; keyboard controls remain available.\n";
     }
+    auto restoreImportedAssetsFromScene = [&]() {
+        namespace fs = std::filesystem;
+        size_t restored = 0;
+        for (const SceneObject& object : scene.getObjects()) {
+            if (object.mesh != MeshType::Imported || object.assetPath.empty()) continue;
+            const fs::path normalized = fs::path(object.assetPath).lexically_normal();
+            if (normalized.is_absolute() || normalized.empty() ||
+                *normalized.begin() != fs::path("assets") ||
+                normalized.extension() != ".obj") {
+                std::cout << "Skipped unsafe or unsupported scene asset path: "
+                          << object.assetPath << "\n";
+                continue;
+            }
+            const std::string path = normalized.generic_string();
+            if (std::find(importedMeshPaths.begin(), importedMeshPaths.end(), path) !=
+                importedMeshPaths.end()) continue;
+            ObjMeshData mesh = ObjLoader::load(path);
+            if (!mesh.error.empty()) {
+                std::cout << "Could not restore scene asset " << path << ": "
+                          << mesh.error << "\n";
+                continue;
+            }
+            uint32_t assetIndex = UINT32_MAX;
+            if (!bufferManager.createImportedBuffers(mesh.vertices, mesh.indices, assetIndex)) {
+                std::cout << "GPU upload failed while restoring scene asset: " << path << "\n";
+                continue;
+            }
+            importedMeshPaths.push_back(path);
+            ++restored;
+            std::cout << "Restored scene asset [" << assetIndex << "] " << path << "\n";
+        }
+        std::cout << "Scene asset restoration complete. Newly loaded assets: "
+                  << restored << "\n";
+    };
     float fieldOfViewDegrees = 45.0f;
     Uint64 previousFrameTime = SDL_GetTicks64();
     Uint64 titleUpdateTime = previousFrameTime;
@@ -225,7 +259,7 @@ int main() {
     double currentFrameWorkMs = 0.0;
 
     std::cout << "Use the clickable Orion Editor window for scene creation, selection, transforms, history, and save/load.\n"
-              << "F6 imports assets/model.obj (create the assets folder and place an OBJ there). F5 saves scene, F9 loads scene.\n"
+              << "F6 imports the next OBJ from assets/. F7 imports all OBJ files. F5 saves scene, F9 loads scene and restores its OBJ assets.\n"
               << "F10 shows/hides the editor. Viewport navigation: WASD, right mouse to look, wheel to change FOV, Shift to sprint, R to reset camera, Escape to release mouse or exit.\n";
 
     auto recreateSwapchain = [&]() -> bool {
@@ -481,6 +515,30 @@ int main() {
                 default: break;
                 }
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
+                event.key.keysym.sym == SDLK_F7) {
+                namespace fs = std::filesystem;
+                std::error_code directoryError;
+                size_t queuedImports = 0;
+                for (const fs::directory_entry& entry : fs::directory_iterator("assets", directoryError)) {
+                    if (directoryError) break;
+                    if (!entry.is_regular_file(directoryError)) continue;
+                    std::string extension = entry.path().extension().string();
+                    std::transform(extension.begin(), extension.end(), extension.begin(),
+                        [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+                    if (extension == ".obj") ++queuedImports;
+                }
+                const Uint32 viewportId = SDL_GetWindowID(windowManager.getWindow());
+                for (size_t i = 0; i < queuedImports; ++i) {
+                    SDL_Event importEvent{};
+                    importEvent.type = SDL_KEYDOWN;
+                    importEvent.key.windowID = viewportId;
+                    importEvent.key.repeat = 0;
+                    importEvent.key.keysym.sym = SDLK_F6;
+                    SDL_PushEvent(&importEvent);
+                }
+                std::cout << "Queued batch import for " << queuedImports
+                          << " OBJ file(s).\n";
+            } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 event.key.keysym.sym == SDLK_F6) {
                 namespace fs = std::filesystem;
                 std::vector<std::string> candidates;
@@ -534,9 +592,12 @@ int main() {
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 event.key.keysym.sym == SDLK_F9) {
                 sceneHistory.record(scene);
-                std::cout << (scene.load("orion_scene.txt")
-                    ? "Scene loaded from orion_scene.txt.\n"
-                    : "Scene load failed; current scene was kept.\n");
+                if (scene.load("orion_scene.txt")) {
+                    std::cout << "Scene loaded from orion_scene.txt.\n";
+                    restoreImportedAssetsFromScene();
+                } else {
+                    std::cout << "Scene load failed; current scene was kept.\n";
+                }
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 event.key.keysym.sym == SDLK_F1) {
                 sceneHistory.record(scene);
