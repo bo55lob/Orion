@@ -11,6 +11,10 @@ public:
     void shutdown();
 
 private:
+<<<<<<< Updated upstream
     SDL_Window* window = nullptr;
     bool sdlInitialized = false;
+=======
+    SDL_Window* window;
+>>>>>>> Stashed changes
 };

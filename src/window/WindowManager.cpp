@@ -15,9 +15,15 @@ bool WindowManager::initialize(uint32_t width, uint32_t height) {
         "Orion",
         SDL_WINDOWPOS_CENTERED,
         SDL_WINDOWPOS_CENTERED,
+<<<<<<< Updated upstream
         static_cast<int>(width),
         static_cast<int>(height),
         SDL_WINDOW_RESIZABLE | SDL_WINDOW_VULKAN
+=======
+        width,
+        height,
+        SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI
+>>>>>>> Stashed changes
     );
 
     if (!window) {
@@ -38,8 +44,12 @@ void WindowManager::shutdown() {
         SDL_DestroyWindow(window);
         window = nullptr;
     }
+<<<<<<< Updated upstream
     if (sdlInitialized) {
         SDL_Quit();
         sdlInitialized = false;
     }
+=======
+    SDL_Quit();
+>>>>>>> Stashed changes
 }
