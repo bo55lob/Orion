@@ -221,6 +221,23 @@ namespace SceneDiagnostics {
                 issues.push_back("Object #" + std::to_string(i) + " has an invalid parent index.");
             if (object.parentIndex == static_cast<int>(i))
                 issues.push_back("Object #" + std::to_string(i) + " cannot parent itself.");
+            if (object.parentIndex < -1)
+                issues.push_back("Object #" + std::to_string(i) + " has an invalid negative parent index.");
+            if (object.parentIndex >= 0 &&
+                static_cast<std::size_t>(object.parentIndex) < objects.size()) {
+                int ancestor = object.parentIndex;
+                std::size_t depth = 0;
+                while (ancestor >= 0 &&
+                    static_cast<std::size_t>(ancestor) < objects.size() &&
+                    ++depth <= objects.size()) {
+                    if (static_cast<std::size_t>(ancestor) == i) {
+                        issues.push_back("Object #" + std::to_string(i) +
+                            " is part of a parent cycle.");
+                        break;
+                    }
+                    ancestor = objects[static_cast<std::size_t>(ancestor)].parentIndex;
+                }
+            }
             if (object.mesh == MeshType::Imported && !object.assetPath.empty()) {
                 std::error_code assetError;
                 const bool assetExists = std::filesystem::is_regular_file(
@@ -258,7 +275,9 @@ namespace SceneDiagnostics {
             << " rot=" << vectorString(object.transform.rotation)
             << " scale=" << vectorString(object.transform.scale)
             << " spin=" << (isAnimated(object) ? "on" : "off")
-            << " physics=" << (object.physicsEnabled ? "on" : "off") << '\n';
+            << " physics=" << (object.physicsEnabled ? "on" : "off")
+            << " parent=" << (object.parentIndex >= 0
+                ? std::to_string(object.parentIndex) : "root") << '\n';
         return out.str();
     }
 
