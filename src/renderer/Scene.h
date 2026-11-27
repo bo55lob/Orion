@@ -2,6 +2,8 @@
 
 #include <array>
 #include <cstddef>
+#include <cmath>
+#include <fstream>
 #include <vector>
 
 #include "renderer/Transform.h"
@@ -59,6 +61,92 @@ public:
 
     size_t getObjectCount() const { return objects.size(); }
 
+    size_t getSelectedIndex() const { return selectedIndex; }
+
+    const SceneObject* getSelectedObject() const {
+        return selectedIndex < objects.size() ? &objects[selectedIndex] : nullptr;
+    }
+
+    void selectNext() {
+        if (objects.size() <= 1) return;
+        selectedIndex = selectedIndex + 1;
+        if (selectedIndex >= objects.size()) selectedIndex = 1;
+    }
+
+    void moveSelected(Vec3 delta) {
+        if (selectedIndex == 0 || selectedIndex >= objects.size()) return;
+        SceneObject& object = objects[selectedIndex];
+        object.transform.position.x += delta.x;
+        object.transform.position.y += delta.y;
+        object.transform.position.z += delta.z;
+    }
+
+    void rotateSelected(float radians) {
+        if (selectedIndex == 0 || selectedIndex >= objects.size()) return;
+        objects[selectedIndex].transform.rotation.y += radians;
+    }
+
+    void scaleSelected(float amount) {
+        if (selectedIndex == 0 || selectedIndex >= objects.size()) return;
+        Vec3& scale = objects[selectedIndex].transform.scale;
+        scale.x = std::clamp(scale.x + amount, 0.15f, 4.0f);
+        scale.y = std::clamp(scale.y + amount, 0.15f, 4.0f);
+        scale.z = std::clamp(scale.z + amount, 0.15f, 4.0f);
+    }
+
+    bool save(const char* path) const {
+        std::ofstream file(path, std::ios::trunc);
+        if (!file) return false;
+        file << "ORION_SCENE 1\\n" << objects.size() << '\\n';
+        for (const SceneObject& object : objects) {
+            file << static_cast<int>(object.mesh) << ' '
+                 << object.transform.position.x << ' ' << object.transform.position.y << ' ' << object.transform.position.z << ' '
+                 << object.transform.rotation.x << ' ' << object.transform.rotation.y << ' ' << object.transform.rotation.z << ' '
+                 << object.transform.scale.x << ' ' << object.transform.scale.y << ' ' << object.transform.scale.z << ' '
+                 << object.rotationSpeed.x << ' ' << object.rotationSpeed.y << ' ' << object.rotationSpeed.z << '\\n';
+        }
+        return file.good();
+    }
+
+    bool load(const char* path) {
+        std::ifstream file(path);
+        std::string signature;
+        unsigned int version = 0;
+        size_t count = 0;
+        if (!(file >> signature >> version) || signature != "ORION_SCENE" || version != 1 ||
+            !(file >> count) || count == 0 || count > 10000) return false;
+
+        std::vector<SceneObject> loaded;
+        loaded.reserve(count);
+        for (size_t i = 0; i < count; ++i) {
+            int meshValue = -1;
+            SceneObject object;
+            if (!(file >> meshValue
+                >> object.transform.position.x >> object.transform.position.y >> object.transform.position.z
+                >> object.transform.rotation.x >> object.transform.rotation.y >> object.transform.rotation.z
+                >> object.transform.scale.x >> object.transform.scale.y >> object.transform.scale.z
+                >> object.rotationSpeed.x >> object.rotationSpeed.y >> object.rotationSpeed.z)) return false;
+            if (meshValue < 0 || meshValue > static_cast<int>(MeshType::Cylinder)) return false;
+            object.mesh = static_cast<MeshType>(meshValue);
+            const float values[] = {
+                object.transform.position.x, object.transform.position.y, object.transform.position.z,
+                object.transform.rotation.x, object.transform.rotation.y, object.transform.rotation.z,
+                object.transform.scale.x, object.transform.scale.y, object.transform.scale.z,
+                object.rotationSpeed.x, object.rotationSpeed.y, object.rotationSpeed.z
+            };
+            for (float value : values) if (!std::isfinite(value)) return false;
+            loaded.push_back(object);
+        }
+        if (loaded.front().mesh != MeshType::Floor) return false;
+        objects = std::move(loaded);
+        selectedIndex = objects.size() > 1 ? 1 : 0;
+        return true;
+    }
+
+    void reset() {
+        *this = Scene{};
+    }
+
     void update(float deltaSeconds) {
         if (!animationEnabled) return;
         for (SceneObject& object : objects) {
@@ -72,5 +160,6 @@ public:
 
 private:
     std::vector<SceneObject> objects;
+    size_t selectedIndex = 1;
     bool animationEnabled = true;
 };
