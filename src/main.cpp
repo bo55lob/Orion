@@ -1,4 +1,6 @@
+#include <array>
 #include <iostream>
+#include <vector>
 
 #include "vulkan/VulkanDevice.h"
 #include "vulkan/SwapchainManager.h"
@@ -7,23 +9,37 @@
 #include "vulkan/ResourceManager.h"
 #include "window/WindowManager.h"
 
+namespace {
+constexpr uint32_t MAX_FRAMES_IN_FLIGHT = 2;
+}
+
 int main() {
     std::cout << "Orion starting...\n";
 
     WindowManager windowManager;
-    if (!windowManager.initialize(800, 600)) {
+    if (!windowManager.initialize(1280, 720)) {
         return 1;
     }
 
     VulkanDevice device;
-    if (!device.initialize()) {
+    if (!device.initialize(windowManager.getWindow())) {
         device.shutdown();
         windowManager.shutdown();
         return 1;
     }
 
+    int drawableWidth = 0;
+    int drawableHeight = 0;
+    SDL_Vulkan_GetDrawableSize(windowManager.getWindow(), &drawableWidth, &drawableHeight);
+    if (drawableWidth <= 0 || drawableHeight <= 0) {
+        drawableWidth = 1280;
+        drawableHeight = 720;
+    }
+
     SwapchainManager swapchainManager;
-    if (!swapchainManager.initialize(device.getDevice(), 800, 600)) {
+    if (!swapchainManager.initialize(device.getDevice(), device.getPhysicalDevice(),
+            device.getSurface(), windowManager.getWindow(),
+            static_cast<uint32_t>(drawableWidth), static_cast<uint32_t>(drawableHeight))) {
         swapchainManager.shutdown();
         device.shutdown();
         windowManager.shutdown();
@@ -32,7 +48,7 @@ int main() {
 
     CommandBufferPool commandBufferPool;
     if (!commandBufferPool.initialize(device.getDevice(),
-            device.getGraphicsQueueFamilyIndex(), 2)) {
+            device.getGraphicsQueueFamilyIndex(), MAX_FRAMES_IN_FLIGHT)) {
         commandBufferPool.shutdown();
         swapchainManager.shutdown();
         device.shutdown();
@@ -61,24 +77,220 @@ int main() {
         return 1;
     }
 
-    std::cout << "Subsystem initialization completed.\n";
-    std::cout << "Orion is running. Close the window to exit.\n";
-    std::cout << "Rendering is not implemented yet, so the window will be blank.\n";
+    std::array<VkSemaphore, MAX_FRAMES_IN_FLIGHT> imageAvailableSemaphores{};
+    std::array<VkSemaphore, MAX_FRAMES_IN_FLIGHT> renderFinishedSemaphores{};
+    std::array<VkFence, MAX_FRAMES_IN_FLIGHT> inFlightFences{};
+
+    VkSemaphoreCreateInfo semaphoreInfo{};
+    semaphoreInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
+    VkFenceCreateInfo fenceInfo{};
+    fenceInfo.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+    fenceInfo.flags = VK_FENCE_CREATE_SIGNALED_BIT;
+
+    bool syncCreationFailed = false;
+    for (uint32_t i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
+        if (vkCreateSemaphore(device.getDevice(), &semaphoreInfo, nullptr,
+                &imageAvailableSemaphores[i]) != VK_SUCCESS ||
+            vkCreateSemaphore(device.getDevice(), &semaphoreInfo, nullptr,
+                &renderFinishedSemaphores[i]) != VK_SUCCESS ||
+            vkCreateFence(device.getDevice(), &fenceInfo, nullptr,
+                &inFlightFences[i]) != VK_SUCCESS) {
+            std::cerr << "Failed to create Vulkan frame synchronisation objects.\n";
+            syncCreationFailed = true;
+            break;
+        }
+    }
+
+    if (syncCreationFailed) {
+        for (VkFence fence : inFlightFences)
+            if (fence != VK_NULL_HANDLE) vkDestroyFence(device.getDevice(), fence, nullptr);
+        for (VkSemaphore semaphore : renderFinishedSemaphores)
+            if (semaphore != VK_NULL_HANDLE) vkDestroySemaphore(device.getDevice(), semaphore, nullptr);
+        for (VkSemaphore semaphore : imageAvailableSemaphores)
+            if (semaphore != VK_NULL_HANDLE) vkDestroySemaphore(device.getDevice(), semaphore, nullptr);
+        resourceManager.shutdown();
+        pipelineManager.shutdown();
+        commandBufferPool.shutdown();
+        swapchainManager.shutdown();
+        device.shutdown();
+        windowManager.shutdown();
+        return 1;
+    }
+
+    const std::vector<VkCommandBuffer> commandBuffers = commandBufferPool.getAllCommandBuffers();
+    std::cout << "Vulkan surface and swapchain initialised.\n";
+    std::cout << "Orion is rendering a clear-colour frame. Close the window to exit.\n";
 
     bool running = true;
-    SDL_Event event{};
+    bool framebufferResized = false;
+    uint32_t currentFrame = 0;
+
+    auto recreateSwapchain = [&]() -> bool {
+        int width = 0;
+        int height = 0;
+        SDL_Vulkan_GetDrawableSize(windowManager.getWindow(), &width, &height);
+
+        while (running && (width == 0 || height == 0)) {
+            SDL_Event waitEvent{};
+            if (SDL_WaitEvent(&waitEvent) == 0) {
+                std::cerr << "SDL_WaitEvent failed: " << SDL_GetError() << '\n';
+                return false;
+            }
+            if (waitEvent.type == SDL_QUIT ||
+                (waitEvent.type == SDL_WINDOWEVENT &&
+                 waitEvent.window.event == SDL_WINDOWEVENT_CLOSE)) {
+                running = false;
+                return false;
+            }
+            SDL_Vulkan_GetDrawableSize(windowManager.getWindow(), &width, &height);
+        }
+        if (!running) return false;
+
+        if (vkDeviceWaitIdle(device.getDevice()) != VK_SUCCESS) {
+            std::cerr << "vkDeviceWaitIdle failed while recreating the swapchain.\n";
+            return false;
+        }
+
+        // The previous swapchain is retired before its dependent views/framebuffers are destroyed.
+        swapchainManager.shutdown();
+        if (!swapchainManager.initialize(device.getDevice(), device.getPhysicalDevice(),
+                device.getSurface(), windowManager.getWindow(),
+                static_cast<uint32_t>(width), static_cast<uint32_t>(height))) {
+            std::cerr << "Swapchain recreation failed.\n";
+            return false;
+        }
+        framebufferResized = false;
+        return true;
+    };
+
     while (running) {
+        SDL_Event event{};
         while (SDL_PollEvent(&event)) {
             if (event.type == SDL_QUIT ||
                 (event.type == SDL_WINDOWEVENT &&
                  event.window.event == SDL_WINDOWEVENT_CLOSE)) {
                 running = false;
+            } else if (event.type == SDL_WINDOWEVENT &&
+                (event.window.event == SDL_WINDOWEVENT_SIZE_CHANGED ||
+                 event.window.event == SDL_WINDOWEVENT_RESIZED ||
+                 event.window.event == SDL_WINDOWEVENT_RESTORED)) {
+                framebufferResized = true;
             }
         }
+        if (!running) break;
 
-        // Avoid busy-spinning while the renderer is still under development.
-        SDL_Delay(16);
+        if (vkWaitForFences(device.getDevice(), 1, &inFlightFences[currentFrame],
+                VK_TRUE, UINT64_MAX) != VK_SUCCESS) {
+            std::cerr << "vkWaitForFences failed.\n";
+            break;
+        }
+
+        uint32_t imageIndex = 0;
+        VkResult result = vkAcquireNextImageKHR(device.getDevice(),
+            swapchainManager.getSwapchain(), UINT64_MAX,
+            imageAvailableSemaphores[currentFrame], VK_NULL_HANDLE, &imageIndex);
+
+        if (result == VK_ERROR_OUT_OF_DATE_KHR) {
+            if (!recreateSwapchain()) break;
+            continue;
+        }
+        if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR) {
+            std::cerr << "vkAcquireNextImageKHR failed: " << result << '\n';
+            break;
+        }
+
+        if (vkResetFences(device.getDevice(), 1, &inFlightFences[currentFrame]) != VK_SUCCESS) {
+            std::cerr << "vkResetFences failed.\n";
+            break;
+        }
+
+        VkCommandBuffer commandBuffer = commandBuffers[currentFrame];
+        if (vkResetCommandBuffer(commandBuffer, 0) != VK_SUCCESS) {
+            std::cerr << "vkResetCommandBuffer failed.\n";
+            break;
+        }
+
+        VkCommandBufferBeginInfo beginInfo{};
+        beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+        result = vkBeginCommandBuffer(commandBuffer, &beginInfo);
+        if (result != VK_SUCCESS) {
+            std::cerr << "vkBeginCommandBuffer failed: " << result << '\n';
+            break;
+        }
+
+        VkClearValue clearValue{};
+        clearValue.color = {{0.025f, 0.045f, 0.085f, 1.0f}};
+        VkRenderPassBeginInfo renderPassInfo{};
+        renderPassInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
+        renderPassInfo.renderPass = swapchainManager.getRenderPass();
+        renderPassInfo.framebuffer = swapchainManager.getFramebuffers()[imageIndex];
+        renderPassInfo.renderArea.offset = {0, 0};
+        renderPassInfo.renderArea.extent = swapchainManager.getExtent();
+        renderPassInfo.clearValueCount = 1;
+        renderPassInfo.pClearValues = &clearValue;
+
+        vkCmdBeginRenderPass(commandBuffer, &renderPassInfo, VK_SUBPASS_CONTENTS_INLINE);
+        vkCmdEndRenderPass(commandBuffer);
+
+        result = vkEndCommandBuffer(commandBuffer);
+        if (result != VK_SUCCESS) {
+            std::cerr << "vkEndCommandBuffer failed: " << result << '\n';
+            break;
+        }
+
+        const VkPipelineStageFlags waitStages[] = {
+            VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT
+        };
+        VkSubmitInfo submitInfo{};
+        submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+        submitInfo.waitSemaphoreCount = 1;
+        submitInfo.pWaitSemaphores = &imageAvailableSemaphores[currentFrame];
+        submitInfo.pWaitDstStageMask = waitStages;
+        submitInfo.commandBufferCount = 1;
+        submitInfo.pCommandBuffers = &commandBuffer;
+        submitInfo.signalSemaphoreCount = 1;
+        submitInfo.pSignalSemaphores = &renderFinishedSemaphores[currentFrame];
+
+        result = vkQueueSubmit(device.getGraphicsQueue(), 1, &submitInfo, inFlightFences[currentFrame]);
+        if (result != VK_SUCCESS) {
+            std::cerr << "vkQueueSubmit failed: " << result << '\n';
+            break;
+        }
+
+        VkPresentInfoKHR presentInfo{};
+        presentInfo.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
+        presentInfo.waitSemaphoreCount = 1;
+        presentInfo.pWaitSemaphores = &renderFinishedSemaphores[currentFrame];
+        const VkSwapchainKHR swapchains[] = { swapchainManager.getSwapchain() };
+        presentInfo.swapchainCount = 1;
+        presentInfo.pSwapchains = swapchains;
+        presentInfo.pImageIndices = &imageIndex;
+
+        const VkResult presentResult = vkQueuePresentKHR(device.getGraphicsQueue(), &presentInfo);
+        const bool shouldRecreate = framebufferResized ||
+            result == VK_SUBOPTIMAL_KHR ||
+            presentResult == VK_ERROR_OUT_OF_DATE_KHR ||
+            presentResult == VK_SUBOPTIMAL_KHR;
+
+        if (presentResult != VK_SUCCESS && presentResult != VK_ERROR_OUT_OF_DATE_KHR &&
+            presentResult != VK_SUBOPTIMAL_KHR) {
+            std::cerr << "vkQueuePresentKHR failed: " << presentResult << '\n';
+            break;
+        }
+
+        if (shouldRecreate && !recreateSwapchain()) {
+            break;
+        }
+        currentFrame = (currentFrame + 1) % MAX_FRAMES_IN_FLIGHT;
     }
+
+    vkDeviceWaitIdle(device.getDevice());
+    for (VkFence fence : inFlightFences)
+        if (fence != VK_NULL_HANDLE) vkDestroyFence(device.getDevice(), fence, nullptr);
+    for (VkSemaphore semaphore : renderFinishedSemaphores)
+        if (semaphore != VK_NULL_HANDLE) vkDestroySemaphore(device.getDevice(), semaphore, nullptr);
+    for (VkSemaphore semaphore : imageAvailableSemaphores)
+        if (semaphore != VK_NULL_HANDLE) vkDestroySemaphore(device.getDevice(), semaphore, nullptr);
 
     resourceManager.shutdown();
     pipelineManager.shutdown();
@@ -88,5 +300,5 @@ int main() {
     windowManager.shutdown();
 
     std::cout << "Orion shutdown complete.\n";
-    return 0;
+    return running ? 0 : 0;
 }
