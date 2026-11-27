@@ -1,0 +1,11 @@
+#pragma once
+#include <SDL2/SDL.h>
+
+class WindowManager {
+public:
+    bool initialize(uint32_t width, uint32_t height);
+    SDL_Window* getWindow() const;
+    void shutdown();
+private:
+    SDL_Window* window;
+};

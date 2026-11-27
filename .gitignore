@@ -1,0 +1,55 @@
+# Build artifacts
+build/
+bin/
+*.vcxproj.user
+*.sln.user
+*.user
+.vs/
+*.pdb
+*.ilk
+*.obj
+*.exp
+*.lib
+*.dll
+
+# IDE settings
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+ehthumbs.db
+
+# Environment variables
+.env
+.env.local
+
+# Logs
+*.log
+*.txt
+*.md.backup
+
+# Temporary files
+*.tmp
+*.temp
+*.bak
+
+# Shader cache
+*.spv.cache
+*.glsl.cache
+
+# VMA cache
+vulkan_mem_alloc_cache/
+
+# Local configuration
+local/
+config.local.json
+settings.local.json
+
+# IDE workspace files
+*.code-workspace
+*.code-ls
