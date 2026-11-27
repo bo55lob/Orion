@@ -517,6 +517,18 @@ int main() {
 
         SDL_Event event{};
         while (SDL_PollEvent(&event)) {
+            // F10 is a global editor command and must work even while an
+            // Inspector text field or another UI widget owns keyboard input.
+            if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
+                event.key.keysym.sym == SDLK_F10) {
+                editorUI.handleEvent(event);
+                editorUI.toggleVisibility();
+                if (mouseCaptured) {
+                    SDL_SetRelativeMouseMode(SDL_FALSE);
+                    mouseCaptured = false;
+                }
+                continue;
+            }
             if (editorUI.handleEvent(event)) continue;
             const Uint32 viewportWindowId = SDL_GetWindowID(windowManager.getWindow());
             if ((event.type == SDL_KEYDOWN || event.type == SDL_KEYUP) &&
@@ -529,15 +541,6 @@ int main() {
                 event.motion.windowID != viewportWindowId) continue;
             if (event.type == SDL_MOUSEWHEEL &&
                 event.wheel.windowID != viewportWindowId) continue;
-            if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
-                event.key.keysym.sym == SDLK_F10) {
-                editorUI.toggleVisibility();
-                if (mouseCaptured) {
-                    SDL_SetRelativeMouseMode(SDL_FALSE);
-                    mouseCaptured = false;
-                }
-                continue;
-            }
             if (event.type == SDL_QUIT ||
                 (event.type == SDL_WINDOWEVENT &&
                  event.window.event == SDL_WINDOWEVENT_CLOSE)) {
