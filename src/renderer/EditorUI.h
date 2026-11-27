@@ -22,14 +22,14 @@ public:
         : scene(scene), history(history), camera(camera) {
         window = SDL_CreateWindow("Orion Editor",
             SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-            440, 980, SDL_WINDOW_RESIZABLE);
+            440, 1080, SDL_WINDOW_RESIZABLE);
         if (window) {
             renderer = SDL_CreateRenderer(window, -1,
                 SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
             if (!renderer) renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_SOFTWARE);
         }
         if (window && renderer) {
-            SDL_SetWindowMinimumSize(window, 380, 820);
+            SDL_SetWindowMinimumSize(window, 380, 980);
             windowId = SDL_GetWindowID(window);
             available = true;
             setStatus("READY - SELECT AN OBJECT");
@@ -244,6 +244,12 @@ public:
         addButton(width, y, "FRAME SCENE", Action::FrameScene);
         addButton(width, y, "RESET CAMERA", Action::ResetCamera);
         y += 36;
+        addButton(width, y, cameraBookmarkValid[0] ? "SAVE VIEW 1" : "SAVE VIEW 1", Action::SaveView1);
+        addButton(width, y, cameraBookmarkValid[1] ? "SAVE VIEW 2" : "SAVE VIEW 2", Action::SaveView2);
+        y += 36;
+        addButton(width, y, cameraBookmarkValid[0] ? "LOAD VIEW 1" : "VIEW 1 EMPTY", Action::LoadView1);
+        addButton(width, y, cameraBookmarkValid[1] ? "LOAD VIEW 2" : "VIEW 2 EMPTY", Action::LoadView2);
+        y += 36;
         const SceneObject* selectedForPhysics = scene.getSelectedObject();
         addButton(width, y,
             selectedForPhysics && selectedForPhysics->physicsEnabled ? "PHYSICS OFF" : "PHYSICS ON",
@@ -285,7 +291,7 @@ private:
     enum class Action {
         SpawnCube, SpawnSphere, SpawnCylinder, Duplicate, RenameSelected,
         SelectPrevious, SelectNext, DeleteSelected, ResetTransform, FocusSelected,
-        MoveLeft, MoveRight, MoveForward, MoveBack, RotateLeft, RotateRight, RotateX, RotateZ, ToggleSpin, FrameScene, ResetCamera,
+        MoveLeft, MoveRight, MoveForward, MoveBack, RotateLeft, RotateRight, RotateX, RotateZ, ToggleSpin, FrameScene, ResetCamera, SaveView1, LoadView1, SaveView2, LoadView2,
         TogglePhysics, DropObject, LaunchObject, ResetPhysics, ToggleVisibility, ShowAllObjects,
         ScaleDown, ScaleUp, CycleStepMode, SnapSelected, Undo, Redo, Save, Load, ResetScene, ToggleAnimation
     };
@@ -305,6 +311,8 @@ private:
     int stepMode = 1; // 0=fine, 1=normal, 2=large
     bool renaming = false;
     std::string renameBuffer;
+    std::array<Camera, 2> cameraBookmarks{};
+    std::array<bool, 2> cameraBookmarkValid{ false, false };
 
     static std::string meshName(MeshType mesh) {
         switch (mesh) {
@@ -507,6 +515,25 @@ private:
             camera = Camera{};
             setStatus("CAMERA RESET");
             break;
+        case Action::SaveView1:
+        case Action::SaveView2: {
+            const size_t slot = action == Action::SaveView1 ? 0 : 1;
+            cameraBookmarks[slot] = camera;
+            cameraBookmarkValid[slot] = true;
+            setStatus(slot == 0 ? "CAMERA VIEW 1 SAVED" : "CAMERA VIEW 2 SAVED");
+            break;
+        }
+        case Action::LoadView1:
+        case Action::LoadView2: {
+            const size_t slot = action == Action::LoadView1 ? 0 : 1;
+            if (cameraBookmarkValid[slot]) {
+                camera = cameraBookmarks[slot];
+                setStatus(slot == 0 ? "CAMERA VIEW 1 RESTORED" : "CAMERA VIEW 2 RESTORED");
+            } else {
+                setStatus(slot == 0 ? "SAVE VIEW 1 FIRST" : "SAVE VIEW 2 FIRST");
+            }
+            break;
+        }
         case Action::FocusSelected: {
             const SceneObject* selected = scene.getSelectedObject();
             if (!selected || scene.getSelectedIndex() == 0) {
