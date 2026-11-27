@@ -93,9 +93,9 @@ public:
             mouseX = event.button.x;
             mouseY = event.button.y;
             const auto& objects = scene.getObjects();
-            const size_t visibleRows = 3;
+            const size_t visibleRows = 2;
             const size_t first = objects.size() > visibleRows ? objects.size() - visibleRows : 0;
-            if (mouseY >= 94 && mouseY < 160) {
+            if (mouseY >= 94 && mouseY < 136) {
                 const int row = (mouseY - 94) / 21;
                 const size_t index = first + static_cast<size_t>(row);
                 if (row >= 0 && index < objects.size()) {
@@ -141,7 +141,8 @@ public:
             const bool selected = i == scene.getSelectedIndex();
             if (selected) fill(18, listY - 2, width - 36, 18, 48, 89, 126);
             const std::string name = meshName(objects[i].mesh);
-            text(24, listY, (selected ? "> " : "  ") + name + " #" + std::to_string(i),
+            const std::string visibility = objects[i].visible ? "" : " HIDDEN";
+            text(24, listY, (selected ? "> " : "  ") + name + " #" + std::to_string(i) + visibility,
                 1, selected ? 255 : 195, selected ? 255 : 205, selected ? 255 : 220);
             listY += 21;
         }
@@ -180,6 +181,10 @@ public:
         y += 36;
         addButton(width, y, "DELETE OBJECT", Action::DeleteSelected);
         addButton(width, y, "RESET TRANSFORM", Action::ResetTransform);
+        y += 36;
+        const SceneObject* visibilityTarget = scene.getSelectedObject();
+        addButton(width, y, visibilityTarget && !visibilityTarget->visible ? "SHOW OBJECT" : "HIDE OBJECT", Action::ToggleVisibility);
+        addButton(width, y, "SHOW ALL", Action::ShowAllObjects);
         y += 22;
 
         section(width, y, "TRANSFORM");
@@ -243,7 +248,7 @@ private:
         SpawnCube, SpawnSphere, SpawnCylinder, Duplicate,
         SelectPrevious, SelectNext, DeleteSelected, ResetTransform, FocusSelected,
         MoveLeft, MoveRight, MoveForward, MoveBack, RotateLeft, RotateRight, RotateX, RotateZ, ToggleSpin, FrameScene, ResetCamera,
-        TogglePhysics, DropObject, LaunchObject, ResetPhysics,
+        TogglePhysics, DropObject, LaunchObject, ResetPhysics, ToggleVisibility, ShowAllObjects,
         ScaleDown, ScaleUp, CycleStepMode, Undo, Redo, Save, Load, ResetScene, ToggleAnimation
     };
 
@@ -408,6 +413,20 @@ private:
             history.record(scene); scene.rotateSelectedAxis({0.0f, 0.0f, turnStep}); setStatus("ROTATED Z"); break;
         case Action::ToggleSpin:
             history.record(scene); scene.toggleSelectedAnimation(); setStatus("OBJECT SPIN TOGGLED"); break;
+        case Action::ToggleVisibility:
+            if (scene.getSelectedIndex() == 0) {
+                setStatus("FLOOR CANNOT BE HIDDEN");
+            } else if (const SceneObject* selected = scene.getSelectedObject()) {
+                history.record(scene);
+                const bool visible = scene.toggleSelectedVisibility();
+                setStatus(visible ? "OBJECT SHOWN" : "OBJECT HIDDEN");
+            }
+            break;
+        case Action::ShowAllObjects:
+            history.record(scene);
+            scene.showAllObjects();
+            setStatus("ALL OBJECTS SHOWN");
+            break;
         case Action::FrameScene: {
             const auto& objects = scene.getObjects();
             bool found = false;
