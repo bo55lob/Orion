@@ -491,13 +491,15 @@ int main() {
                 else
                     std::cout << "Cannot duplicate the floor or exceed the scene object limit.\n";
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
-                event.key.keysym.sym == SDLK_z && (event.key.keysym.mod & KMOD_CTRL)) {
+                event.key.keysym.sym == SDLK_z && (event.key.keysym.mod & KMOD_CTRL) &&
+                !(event.key.keysym.mod & KMOD_SHIFT)) {
                 if (sceneHistory.undo(scene))
                     std::cout << "Undo complete. Objects: " << scene.getObjectCount() << '\n';
                 else
                     std::cout << "Nothing to undo.\n";
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
-                event.key.keysym.sym == SDLK_y && (event.key.keysym.mod & KMOD_CTRL)) {
+                event.key.keysym.sym == SDLK_y && (event.key.keysym.mod & KMOD_CTRL) &&
+                !(event.key.keysym.mod & KMOD_SHIFT)) {
                 if (sceneHistory.redo(scene))
                     std::cout << "Redo complete. Objects: " << scene.getObjectCount() << '\n';
                 else
