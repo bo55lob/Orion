@@ -279,6 +279,12 @@ public:
                 << "FRICTION " << inspected->friction
                 << " GRAVITY " << inspected->gravityScale;
             text(22, 187, surfaceValues.str(), 1, 171, 205, 222);
+            std::ostringstream materialValues;
+            materialValues << std::fixed << std::setprecision(2)
+                << "MAT " << Scene::materialColorName(inspected->materialColor)
+                << " ROUGH " << inspected->roughness
+                << " METAL " << inspected->metallic;
+            text(22, 198, materialValues.str(), 1, 171, 205, 222);
         }
 
         // Keep the three fixed controls separate even at the editor's minimum width.
@@ -407,6 +413,22 @@ public:
         addButton(width, y, "SNAP SELECTED", Action::SnapSelected);
         y += 28;
 
+        section(width, y, "SURFACE MATERIAL");
+        y += 23;
+        const SceneObject* materialTarget = scene.getSelectedObject();
+        const std::string materialLabel = materialTarget
+            ? "BASE: " + std::string(Scene::materialColorName(materialTarget->materialColor))
+            : "BASE COLOUR";
+        addButton(width, y, materialLabel, Action::CycleMaterialColor);
+        addButton(width, y, "RESET MATERIAL", Action::ResetMaterial);
+        y += 30;
+        addButton(width, y, "ROUGHNESS -", Action::DecreaseRoughness);
+        addButton(width, y, "ROUGHNESS +", Action::IncreaseRoughness);
+        y += 30;
+        addButton(width, y, "METALLIC -", Action::DecreaseMetallic);
+        addButton(width, y, "METALLIC +", Action::IncreaseMetallic);
+        y += 28;
+
         section(width, y, "HISTORY & SCENE");
         y += 23;
         addButton(width, y, "UNDO", Action::Undo);
@@ -438,7 +460,10 @@ private:
         DecreaseMass, IncreaseMass, DecreaseRestitution, IncreaseRestitution,
         DecreaseFriction, IncreaseFriction, DecreaseGravityScale, IncreaseGravityScale,
         CycleCollisionLayer, CycleCollisionMaskTarget, ToggleCollisionMaskTarget, ResetCollisionMask, ToggleVisibility, ShowAllObjects,
-        ScaleDown, ScaleUp, CycleStepMode, SnapSelected, Undo, Redo, Save, Load, ResetScene, ToggleAnimation
+        ScaleDown, ScaleUp, CycleStepMode, SnapSelected,
+        CycleMaterialColor, ResetMaterial, DecreaseRoughness, IncreaseRoughness,
+        DecreaseMetallic, IncreaseMetallic,
+        Undo, Redo, Save, Load, ResetScene, ToggleAnimation
     };
 
     struct Button { int x, y, w, h; std::string label; Action action; };
@@ -870,6 +895,32 @@ private:
             history.record(scene);
             setStatus(scene.resetSelectedCollisionMask()
                 ? "ALL COLLISION MASK LAYERS ENABLED" : "SELECT A NON-FLOOR OBJECT FIRST");
+            break;
+        case Action::CycleMaterialColor:
+            history.record(scene);
+            setStatus(scene.cycleSelectedMaterialColor()
+                ? "BASE COLOUR: " + std::string(Scene::materialColorName(
+                    scene.getSelectedObject()->materialColor))
+                : "SELECT A NON-FLOOR OBJECT FIRST");
+            break;
+        case Action::ResetMaterial:
+            history.record(scene);
+            setStatus(scene.resetSelectedMaterial()
+                ? "MATERIAL RESET" : "SELECT A NON-FLOOR OBJECT FIRST");
+            break;
+        case Action::DecreaseRoughness:
+        case Action::IncreaseRoughness:
+            history.record(scene);
+            setStatus(scene.adjustSelectedRoughness(
+                action == Action::IncreaseRoughness ? 0.05f : -0.05f)
+                ? "ROUGHNESS UPDATED" : "SELECT A NON-FLOOR OBJECT FIRST");
+            break;
+        case Action::DecreaseMetallic:
+        case Action::IncreaseMetallic:
+            history.record(scene);
+            setStatus(scene.adjustSelectedMetallic(
+                action == Action::IncreaseMetallic ? 0.05f : -0.05f)
+                ? "METALLIC UPDATED" : "SELECT A NON-FLOOR OBJECT FIRST");
             break;
         case Action::ScaleDown: history.record(scene); scene.scaleSelected(-scaleStep); setStatus("SCALED DOWN"); break;
         case Action::ScaleUp: history.record(scene); scene.scaleSelected(scaleStep); setStatus("SCALED UP"); break;
