@@ -213,7 +213,7 @@ bool SwapchainManager::initialize(VkDevice logicalDevice,
         VkImage depthImage = VK_NULL_HANDLE;
         result = vkCreateImage(device, &depthImageInfo, nullptr, &depthImage);
         if (result != VK_SUCCESS) {
-            std::cerr << "vkCreateImage for depth buffer failed: " << result << '\\n';
+            std::cerr << "vkCreateImage for depth buffer failed: " << result << '\n';
             shutdown();
             return false;
         }
@@ -230,7 +230,7 @@ bool SwapchainManager::initialize(VkDevice logicalDevice,
             }
         }
         if (memoryType == UINT32_MAX) {
-            std::cerr << "No compatible device-local memory type for the depth buffer.\\n";
+            std::cerr << "No compatible device-local memory type for the depth buffer.\n";
             shutdown();
             return false;
         }
@@ -242,7 +242,7 @@ bool SwapchainManager::initialize(VkDevice logicalDevice,
         VkDeviceMemory memory = VK_NULL_HANDLE;
         result = vkAllocateMemory(device, &allocationInfo, nullptr, &memory);
         if (result != VK_SUCCESS) {
-            std::cerr << "Depth buffer memory allocation failed: " << result << '\\n';
+            std::cerr << "Depth buffer memory allocation failed: " << result << '\n';
             shutdown();
             return false;
         }
@@ -250,7 +250,7 @@ bool SwapchainManager::initialize(VkDevice logicalDevice,
 
         result = vkBindImageMemory(device, depthImage, memory, 0);
         if (result != VK_SUCCESS) {
-            std::cerr << "Binding depth buffer memory failed: " << result << '\\n';
+            std::cerr << "Binding depth buffer memory failed: " << result << '\n';
             shutdown();
             return false;
         }
@@ -268,7 +268,7 @@ bool SwapchainManager::initialize(VkDevice logicalDevice,
         VkImageView view = VK_NULL_HANDLE;
         result = vkCreateImageView(device, &viewInfo, nullptr, &view);
         if (result != VK_SUCCESS) {
-            std::cerr << "Creating depth buffer image view failed: " << result << '\\n';
+            std::cerr << "Creating depth buffer image view failed: " << result << '\n';
             shutdown();
             return false;
         }
