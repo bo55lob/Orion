@@ -166,9 +166,9 @@ int main() {
     }
 
     const std::string shaderDirectory = ORION_SHADER_DIR;
-    const VkShaderModule vertexShader = pipelineManager.compileAndLoadShader(
+    VkShaderModule vertexShader = pipelineManager.compileAndLoadShader(
         shaderDirectory + "/triangle.vert.spv", VK_SHADER_STAGE_VERTEX_BIT);
-    const VkShaderModule fragmentShader = pipelineManager.compileAndLoadShader(
+    VkShaderModule fragmentShader = pipelineManager.compileAndLoadShader(
         shaderDirectory + "/triangle.frag.spv", VK_SHADER_STAGE_FRAGMENT_BIT);
     VkPushConstantRange transformRange{};
     transformRange.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
@@ -191,6 +191,85 @@ int main() {
         windowManager.shutdown();
         return 1;
     }
+
+    namespace fs = std::filesystem;
+    const std::string vertexShaderPath = shaderDirectory + "/triangle.vert.spv";
+    const std::string fragmentShaderPath = shaderDirectory + "/triangle.frag.spv";
+    std::error_code vertexTimeError, fragmentTimeError;
+    auto loadedVertexShaderTime = fs::last_write_time(vertexShaderPath, vertexTimeError);
+    auto loadedFragmentShaderTime = fs::last_write_time(fragmentShaderPath, fragmentTimeError);
+    if (vertexTimeError) loadedVertexShaderTime = fs::file_time_type::min();
+    if (fragmentTimeError) loadedFragmentShaderTime = fs::file_time_type::min();
+    auto pendingVertexShaderTime = loadedVertexShaderTime;
+    auto pendingFragmentShaderTime = loadedFragmentShaderTime;
+    auto shaderChangeDetectedAt = std::chrono::steady_clock::now();
+    Uint64 lastShaderPoll = SDL_GetTicks64();
+
+    // Reload only after the compiled SPIR-V files have remained stable. The
+    // device is idled before replacing a pipeline that may still be in flight.
+    auto reloadShaders = [&](bool force) -> bool {
+        std::error_code vertexError, fragmentError;
+        const auto vertexTime = fs::last_write_time(vertexShaderPath, vertexError);
+        const auto fragmentTime = fs::last_write_time(fragmentShaderPath, fragmentError);
+        if (vertexError || fragmentError) {
+            std::cerr << "Shader reload skipped: could not read shader timestamps.\n";
+            return false;
+        }
+
+        const auto now = std::chrono::steady_clock::now();
+        if (!force) {
+            if (vertexTime == loadedVertexShaderTime &&
+                fragmentTime == loadedFragmentShaderTime) {
+                pendingVertexShaderTime = vertexTime;
+                pendingFragmentShaderTime = fragmentTime;
+                return false;
+            }
+            if (vertexTime != pendingVertexShaderTime ||
+                fragmentTime != pendingFragmentShaderTime) {
+                pendingVertexShaderTime = vertexTime;
+                pendingFragmentShaderTime = fragmentTime;
+                shaderChangeDetectedAt = now;
+                return false;
+            }
+            if (now - shaderChangeDetectedAt < std::chrono::milliseconds(500))
+                return false;
+        }
+
+        if (vkDeviceWaitIdle(device.getDevice()) != VK_SUCCESS) {
+            std::cerr << "Shader reload aborted: vkDeviceWaitIdle failed.\n";
+            return false;
+        }
+        const VkShaderModule newVertexShader = pipelineManager.compileAndLoadShader(
+            vertexShaderPath, VK_SHADER_STAGE_VERTEX_BIT);
+        if (newVertexShader == VK_NULL_HANDLE) {
+            std::cerr << "Vertex shader reload failed; the active graphics pipeline was kept.\n";
+            return false;
+        }
+        const VkShaderModule newFragmentShader = pipelineManager.compileAndLoadShader(
+            fragmentShaderPath, VK_SHADER_STAGE_FRAGMENT_BIT);
+        if (newFragmentShader == VK_NULL_HANDLE) {
+            std::cerr << "Fragment shader reload failed; the active graphics pipeline was kept.\n";
+            return false;
+        }
+        const VkPipeline replacement = pipelineManager.createRenderPipeline(
+            pipelineLayout, newVertexShader, newFragmentShader,
+            swapchainManager.getRenderPass(), swapchainManager.getExtent().width,
+            swapchainManager.getExtent().height);
+        if (replacement == VK_NULL_HANDLE) {
+            std::cerr << "Graphics pipeline rebuild failed; the previous pipeline remains active.\n";
+            return false;
+        }
+
+        vertexShader = newVertexShader;
+        fragmentShader = newFragmentShader;
+        graphicsPipeline = replacement;
+        loadedVertexShaderTime = vertexTime;
+        loadedFragmentShaderTime = fragmentTime;
+        pendingVertexShaderTime = vertexTime;
+        pendingFragmentShaderTime = fragmentTime;
+        std::cout << "Shaders reloaded and graphics pipeline rebuilt successfully.\n";
+        return true;
+    };
 
     std::array<VkSemaphore, MAX_FRAMES_IN_FLIGHT> imageAvailableSemaphores{};
     // Presentation wait semaphores are indexed by swapchain image, not frame.
@@ -316,7 +395,8 @@ int main() {
 
     std::cout << "Use the clickable Orion Editor window for scene creation, selection, transforms, history, and save/load.\n"
               << "F6 imports next OBJ, F7 imports all OBJ files. F11 pauses/resumes simulation; F12 advances one frame while paused. F5 saves, F9 loads scene and restores its OBJ assets.\n"
-              << "F8 isolates the selected object. Ctrl+Shift+H inverts object visibility. Home grounds the selected object.\n"
+              << "F8 isolates the selected object. Ctrl+Shift+H inverts object visibility. Home grounds the selected object. Ctrl+F1 validates the scene.\n"
+              << "Ctrl+F5 manually reloads compiled SPIR-V shaders. Rebuild shader sources while Orion runs for automatic hot reload.\n"
               << "Ctrl+Shift+X/Y/Z aligns the selected object to the matching world origin axis. Ctrl+Shift+R resets rotation; Ctrl+Shift+S resets scale.\n"
               << "Ctrl+Shift+M mirrors across world X; Ctrl+Shift+N mirrors across world Z. Ctrl+Shift+T rotates 90 degrees. Ctrl+Shift+D creates a four-copy row.\n"
               << "Ctrl+Alt+G creates a 3x3 grid; Ctrl+Alt+V creates a vertical stack; Ctrl+Alt+R creates a radial array. Ctrl+Alt+F stops selected motion. F1 validates scene data.\n"
@@ -389,6 +469,11 @@ int main() {
     };
 
     while (running) {
+        const Uint64 shaderPollNow = SDL_GetTicks64();
+        if (shaderPollNow - lastShaderPoll >= 250) {
+            lastShaderPoll = shaderPollNow;
+            reloadShaders(false);
+        }
         const auto preciseFrameStart = std::chrono::steady_clock::now();
         const Uint64 frameStart = SDL_GetTicks64();
         const float deltaSeconds = std::min(
@@ -614,7 +699,7 @@ int main() {
                     : "Select a non-floor object first.\n");
                 editorUI.draw();
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
-                event.key.keysym.sym == SDLK_F1) {
+                event.key.keysym.sym == SDLK_F1 && (event.key.keysym.mod & KMOD_CTRL)) {
                 const auto issues = SceneDiagnostics::validateScene(scene);
                 std::cout << "\nORION SCENE VALIDATION: "
                           << (issues.empty() ? "PASS" : std::to_string(issues.size()) + " ISSUE(S)") << '\n';
@@ -787,6 +872,11 @@ int main() {
                     }
                 }
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
+                event.key.keysym.sym == SDLK_F5 && (event.key.keysym.mod & KMOD_CTRL)) {
+                std::cout << (reloadShaders(true)
+                    ? "Manual shader reload completed.\n"
+                    : "Manual shader reload did not replace the active pipeline.\n");
+            } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 event.key.keysym.sym == SDLK_F5) {
                 std::cout << (scene.save("orion_scene.txt")
                     ? "Scene saved to orion_scene.txt.\n"
@@ -801,7 +891,8 @@ int main() {
                     std::cout << "Scene load failed; current scene was kept.\n";
                 }
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
-                event.key.keysym.sym == SDLK_F1) {
+                event.key.keysym.sym == SDLK_F1 &&
+                !(event.key.keysym.mod & (KMOD_CTRL | KMOD_ALT | KMOD_SHIFT))) {
                 sceneHistory.record(scene);
                 scene.reset();
                 std::cout << "Scene reset to its default layout.\n";
@@ -936,6 +1027,8 @@ int main() {
             fieldOfViewDegrees * degreesToRadians, aspect, 0.1f, 100.0f);
         const auto frustumPlanes = extractFrustumPlanes(projection * view);
         size_t frustumCulledObjects = 0;
+        size_t renderedDrawCalls = 0;
+        size_t renderedTriangles = 0;
         for (const SceneObject& object : scene.getObjects()) {
             if (!object.visible) continue;
             if (object.mesh != MeshType::Floor &&
@@ -978,6 +1071,8 @@ int main() {
             vkCmdPushConstants(commandBuffer, pipelineLayout, VK_SHADER_STAGE_VERTEX_BIT,
                 0, static_cast<uint32_t>(sizeof(pushData)), pushData.data());
             vkCmdDrawIndexed(commandBuffer, indexCount, 1, 0, 0, 0);
+            ++renderedDrawCalls;
+            renderedTriangles += static_cast<size_t>(indexCount / 3);
         }
         vkCmdEndRenderPass(commandBuffer);
         gpuProfiler.end(commandBuffer, currentFrame);
@@ -1067,6 +1162,8 @@ int main() {
             diagnostics
                 << " | Visible " << visibleObjects << "/" << scene.getObjectCount()
                 << " | Culled " << frustumCulledObjects
+                << " | Draws " << renderedDrawCalls
+                << " | Tris " << renderedTriangles
                 << " | Assets " << importedMeshPaths.size()
                 << " | " << (scene.isSimulationPaused() ? "PAUSED" : "SIM")
                 << " | Selected " << scene.getSelectedIndex()
