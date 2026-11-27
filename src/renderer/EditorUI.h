@@ -176,7 +176,7 @@ public:
         addButton(width, y, "ROTATE Z", Action::RotateZ);
         y += 36;
         addButton(width, y, "TOGGLE SPIN", Action::ToggleSpin);
-        addButton(width, y, "FOCUS SELECTED", Action::FocusSelected);
+        addButton(width, y, "NEXT MATERIAL", Action::NextMaterial);
         y += 36;
         addButton(width, y, "FRAME SCENE", Action::FrameScene);
         addButton(width, y, "RESET CAMERA", Action::ResetCamera);
@@ -217,7 +217,7 @@ private:
     enum class Action {
         SpawnCube, SpawnSphere, SpawnCylinder, Duplicate,
         SelectPrevious, SelectNext, DeleteSelected, ResetTransform, FocusSelected,
-        MoveLeft, MoveRight, MoveForward, MoveBack, RotateLeft, RotateRight, RotateX, RotateZ, ToggleSpin, FrameScene, ResetCamera,
+        MoveLeft, MoveRight, MoveForward, MoveBack, RotateLeft, RotateRight, RotateX, RotateZ, ToggleSpin, NextMaterial, FrameScene, ResetCamera,
         TogglePhysics, DropObject, LaunchObject, ResetPhysics,
         ScaleDown, ScaleUp, Undo, Redo, Save, Load, ResetScene, ToggleAnimation
     };
@@ -234,6 +234,19 @@ private:
     int mouseX = -1, mouseY = -1;
     std::string status = "READY";
     std::vector<Button> buttons;
+
+    static std::string materialName(MaterialPreset material) {
+        switch (material) {
+        case MaterialPreset::Default: return "DEFAULT";
+        case MaterialPreset::Ruby: return "RUBY";
+        case MaterialPreset::Emerald: return "EMERALD";
+        case MaterialPreset::Sapphire: return "SAPPHIRE";
+        case MaterialPreset::Gold: return "GOLD";
+        case MaterialPreset::Violet: return "VIOLET";
+        case MaterialPreset::Ice: return "ICE";
+        }
+        return "UNKNOWN";
+    }
 
     static std::string meshName(MeshType mesh) {
         switch (mesh) {
@@ -381,6 +394,15 @@ private:
             history.record(scene); scene.rotateSelectedAxis({0.0f, 0.0f, turnStep}); setStatus("ROTATED Z"); break;
         case Action::ToggleSpin:
             history.record(scene); scene.toggleSelectedAnimation(); setStatus("OBJECT SPIN TOGGLED"); break;
+        case Action::NextMaterial:
+            if (scene.getSelectedIndex() == 0 || !scene.getSelectedObject()) {
+                setStatus("SELECT AN OBJECT FIRST");
+            } else {
+                history.record(scene);
+                scene.cycleSelectedMaterial();
+                setStatus("MATERIAL: " + materialName(scene.getSelectedObject()->material));
+            }
+            break;
         case Action::FrameScene: {
             const auto& objects = scene.getObjects();
             bool found = false;
