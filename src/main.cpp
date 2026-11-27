@@ -94,7 +94,8 @@ int main() {
             device.getGraphicsQueue(), device.getGraphicsQueueFamilyIndex()) ||
         !bufferManager.createCubeBuffers() ||
         !bufferManager.createFloorBuffers() ||
-        !bufferManager.createSphereBuffers()) {
+        !bufferManager.createSphereBuffers() ||
+        !bufferManager.createCylinderBuffers()) {
         std::cerr << "Failed to create GPU mesh buffers.\n";
         bufferManager.shutdown();
         resourceManager.shutdown();
@@ -189,7 +190,7 @@ int main() {
     const std::vector<VkCommandBuffer> commandBuffers = commandBufferPool.getAllCommandBuffers();
     std::vector<VkFence> imagesInFlight(swapchainManager.getSwapchainImages().size(), VK_NULL_HANDLE);
     std::cout << "Vulkan surface and swapchain initialised.\n";
-    std::cout << "Orion is rendering a rotating 3D cube. Close the window to exit.\n";
+    std::cout << "Orion scene ready. Close the window to exit.\n";
 
     bool running = true;
     bool framebufferResized = false;
@@ -199,7 +200,7 @@ int main() {
     Scene scene;
     Uint64 previousFrameTime = SDL_GetTicks64();
 
-    std::cout << "Controls: WASD move, Space/Ctrl up/down, hold right mouse to look, P pause/resume animation, R reset camera, Escape releases mouse or exits.\n";
+    std::cout << "Controls: WASD move, Space/Ctrl up/down, hold right mouse to look, P pause/resume animation, Shift sprint, R reset camera, Escape releases mouse or exits.\n";
 
     auto recreateSwapchain = [&]() -> bool {
         int width = 0;
@@ -330,7 +331,8 @@ int main() {
             movement.x /= movementLength;
             movement.y /= movementLength;
             movement.z /= movementLength;
-            camera.move(movement, deltaSeconds);
+            const float speedMultiplier = (keys[SDL_SCANCODE_LSHIFT] || keys[SDL_SCANCODE_RSHIFT]) ? 3.0f : 1.0f;
+            camera.move(movement, deltaSeconds * speedMultiplier);
         }
 
         if (vkWaitForFences(device.getDevice(), 1, &inFlightFences[currentFrame],
@@ -419,12 +421,16 @@ int main() {
         for (const SceneObject& object : scene.getObjects()) {
             const bool isFloor = object.mesh == MeshType::Floor;
             const bool isSphere = object.mesh == MeshType::Sphere;
+            const bool isCylinder = object.mesh == MeshType::Cylinder;
             const VkBuffer vertexBuffer = isFloor ? bufferManager.getFloorVertexBuffer() :
-                (isSphere ? bufferManager.getSphereVertexBuffer() : bufferManager.getVertexBuffer());
+                (isSphere ? bufferManager.getSphereVertexBuffer() :
+                (isCylinder ? bufferManager.getCylinderVertexBuffer() : bufferManager.getVertexBuffer()));
             const VkBuffer indexBuffer = isFloor ? bufferManager.getFloorIndexBuffer() :
-                (isSphere ? bufferManager.getSphereIndexBuffer() : bufferManager.getIndexBuffer());
+                (isSphere ? bufferManager.getSphereIndexBuffer() :
+                (isCylinder ? bufferManager.getCylinderIndexBuffer() : bufferManager.getIndexBuffer()));
             const uint32_t indexCount = isFloor ? bufferManager.getFloorIndexCount() :
-                (isSphere ? bufferManager.getSphereIndexCount() : bufferManager.getIndexCount());
+                (isSphere ? bufferManager.getSphereIndexCount() :
+                (isCylinder ? bufferManager.getCylinderIndexCount() : bufferManager.getIndexCount()));
             const VkDeviceSize vertexOffset = 0;
             vkCmdBindVertexBuffers(commandBuffer, 0, 1, &vertexBuffer, &vertexOffset);
             vkCmdBindIndexBuffer(commandBuffer, indexBuffer, 0, VK_INDEX_TYPE_UINT32);
