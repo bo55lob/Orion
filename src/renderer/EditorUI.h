@@ -302,7 +302,9 @@ private:
     int mouseX = -1, mouseY = -1;
     std::string status = "READY";
     std::vector<Button> buttons;
-    int stepMode = 1; // 0=fine, 1=normal, 2=large\n    bool renaming = false;\n    std::string renameBuffer;
+    int stepMode = 1; // 0=fine, 1=normal, 2=large
+    bool renaming = false;
+    std::string renameBuffer;
 
     static std::string meshName(MeshType mesh) {
         switch (mesh) {
