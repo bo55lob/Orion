@@ -177,6 +177,7 @@ void EditorUI::beginFrame(float frameDeltaSeconds) {
     deltaSeconds = std::clamp(frameDeltaSeconds, 0.0f, 0.1f);
     viewportFocused = false;
     viewportHovered = false;
+    viewportMinX = viewportMinY = viewportMaxX = viewportMaxY = -1.0f;
     if (!isAvailable() || !visible) return;
 
     ImGui_ImplVulkan_NewFrame();
@@ -644,18 +645,21 @@ void EditorUI::drawInspector() {
     if (ImGui::CollapsingHeader("Transform", ImGuiTreeNodeFlags_DefaultOpen)) {
         Transform edited = selected->transform;
 
-        if (ImGui::DragFloat3("Position", &edited.position.x, 0.025f, -10000.0f, 10000.0f)) {
-            recordBeforeControlChange();
-            scene.setSelectedTransform(edited);
-        }
+        ImGui::BeginDisabled(protectedObject);
+        const bool positionChanged = ImGui::DragFloat3(
+            "Position", &edited.position.x, 0.025f, -10000.0f, 10000.0f);
+        recordBeforeControlChange();
+        if (positionChanged) scene.setSelectedTransform(edited);
 
         Vec3 rotationDegrees{
             edited.rotation.x * 57.2957795131f,
             edited.rotation.y * 57.2957795131f,
             edited.rotation.z * 57.2957795131f
         };
-        if (ImGui::DragFloat3("Rotation", &rotationDegrees.x, 0.5f, -36000.0f, 36000.0f, "%.1f deg")) {
-            recordBeforeControlChange();
+        const bool rotationChanged = ImGui::DragFloat3(
+            "Rotation", &rotationDegrees.x, 0.5f, -36000.0f, 36000.0f, "%.1f deg");
+        recordBeforeControlChange();
+        if (rotationChanged) {
             edited.rotation = {
                 rotationDegrees.x * 0.0174532925199f,
                 rotationDegrees.y * 0.0174532925199f,
@@ -664,13 +668,16 @@ void EditorUI::drawInspector() {
             scene.setSelectedTransform(edited);
         }
 
-        if (ImGui::DragFloat3("Scale", &edited.scale.x, 0.025f, 0.01f, 1000.0f, "%.3f")) {
-            recordBeforeControlChange();
+        const bool scaleChanged = ImGui::DragFloat3(
+            "Scale", &edited.scale.x, 0.025f, 0.01f, 1000.0f, "%.3f");
+        recordBeforeControlChange();
+        if (scaleChanged) {
             edited.scale.x = std::max(edited.scale.x, 0.01f);
             edited.scale.y = std::max(edited.scale.y, 0.01f);
             edited.scale.z = std::max(edited.scale.z, 0.01f);
             scene.setSelectedTransform(edited);
         }
+        ImGui::EndDisabled();
 
         if (ImGui::Button("Reset Transform") && !protectedObject) {
             history.record(scene);
@@ -726,15 +733,18 @@ void EditorUI::drawInspector() {
         }
 
         float roughness = selected->roughness;
-        if (!protectedObject && ImGui::SliderFloat("Roughness", &roughness, 0.05f, 1.0f)) {
-            recordBeforeControlChange();
+        const bool roughnessChanged = !protectedObject &&
+            ImGui::SliderFloat("Roughness", &roughness, 0.05f, 1.0f);
+        recordBeforeControlChange();
+        if (roughnessChanged)
             scene.adjustSelectedRoughness(roughness - selected->roughness);
-        }
+
         float metallic = selected->metallic;
-        if (!protectedObject && ImGui::SliderFloat("Metallic", &metallic, 0.0f, 1.0f)) {
-            recordBeforeControlChange();
+        const bool metallicChanged = !protectedObject &&
+            ImGui::SliderFloat("Metallic", &metallic, 0.0f, 1.0f);
+        recordBeforeControlChange();
+        if (metallicChanged)
             scene.adjustSelectedMetallic(metallic - selected->metallic);
-        }
         if (!protectedObject && ImGui::Button("Reset Material")) {
             history.record(scene);
             scene.resetSelectedMaterial();
@@ -768,25 +778,31 @@ void EditorUI::drawInspector() {
         }
 
         float mass = selected->mass;
-        if (!protectedObject && ImGui::DragFloat("Mass", &mass, 0.05f, 0.05f, 1000.0f, "%.2f")) {
-            recordBeforeControlChange();
-            scene.adjustSelectedMass(mass - selected->mass);
-        }
+        const bool massChanged = !protectedObject &&
+            ImGui::DragFloat("Mass", &mass, 0.05f, 0.05f, 1000.0f, "%.2f");
+        recordBeforeControlChange();
+        if (massChanged) scene.adjustSelectedMass(mass - selected->mass);
+
         float restitution = selected->restitution;
-        if (!protectedObject && ImGui::SliderFloat("Restitution", &restitution, 0.0f, 1.0f)) {
-            recordBeforeControlChange();
+        const bool restitutionChanged = !protectedObject &&
+            ImGui::SliderFloat("Restitution", &restitution, 0.0f, 1.0f);
+        recordBeforeControlChange();
+        if (restitutionChanged)
             scene.adjustSelectedRestitution(restitution - selected->restitution);
-        }
+
         float friction = selected->friction;
-        if (!protectedObject && ImGui::SliderFloat("Friction", &friction, 0.0f, 1.0f)) {
-            recordBeforeControlChange();
+        const bool frictionChanged = !protectedObject &&
+            ImGui::SliderFloat("Friction", &friction, 0.0f, 1.0f);
+        recordBeforeControlChange();
+        if (frictionChanged)
             scene.adjustSelectedFriction(friction - selected->friction);
-        }
+
         float gravityScale = selected->gravityScale;
-        if (!protectedObject && ImGui::SliderFloat("Gravity scale", &gravityScale, 0.0f, 4.0f)) {
-            recordBeforeControlChange();
+        const bool gravityChanged = !protectedObject &&
+            ImGui::SliderFloat("Gravity scale", &gravityScale, 0.0f, 4.0f);
+        recordBeforeControlChange();
+        if (gravityChanged)
             scene.adjustSelectedGravityScale(gravityScale - selected->gravityScale);
-        }
     }
 
     if (ImGui::CollapsingHeader("Collision Filtering")) {
@@ -922,8 +938,8 @@ void EditorUI::drawConsole() {
             ImGui::SetClipboardText(output.str().c_str());
         }
         ImGui::Separator();
-        ImGui::BeginChild("##ConsoleOutput", ImVec2(0.0f, 0.0f), false,
-            ImGuiWindowFlags_HorizontalScrollbar);
+        ImGui::BeginChild("##ConsoleOutput", ImVec2(0.0f, 0.0f),
+            ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar);
         if (consoleLines.empty()) ImGui::TextDisabled("Console is empty.");
         for (const std::string& line : consoleLines) {
             ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.65f, 0.76f, 0.84f, 1.0f));
