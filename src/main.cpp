@@ -1173,7 +1173,7 @@ int main() {
             shaderModel.values[3] = cameraForward.x;
             shaderModel.values[7] = cameraForward.y;
             shaderModel.values[11] = cameraForward.z;
-            const SceneObject& materialObject = objects[objectIndex];
+            const SceneObject& materialObject = object;
             const uint32_t roughnessByte = static_cast<uint32_t>(std::lround(
                 std::clamp(materialObject.roughness, 0.05f, 1.0f) * 255.0f));
             const uint32_t metallicByte = static_cast<uint32_t>(std::lround(
