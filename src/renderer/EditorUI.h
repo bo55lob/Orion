@@ -155,8 +155,11 @@ public:
         addButton(width, y, "MOVE FORWARD", Action::MoveForward);
         addButton(width, y, "MOVE BACK", Action::MoveBack);
         y += 36;
-        addButton(width, y, "ROTATE -Y", Action::RotateLeft);
-        addButton(width, y, "ROTATE +Y", Action::RotateRight);
+        const SceneObject* selectedForPhysics = scene.getSelectedObject();
+        addButton(width, y,
+            selectedForPhysics && selectedForPhysics->physicsEnabled ? "PHYSICS OFF" : "PHYSICS ON",
+            Action::TogglePhysics);
+        addButton(width, y, "DROP OBJECT", Action::DropObject);
         y += 36;
         addButton(width, y, "SCALE DOWN", Action::ScaleDown);
         addButton(width, y, "SCALE UP", Action::ScaleUp);
@@ -186,7 +189,7 @@ private:
         SpawnCube, SpawnSphere, SpawnCylinder, Duplicate,
         SelectPrevious, SelectNext, DeleteSelected, ResetTransform,
         MoveLeft, MoveRight, MoveForward, MoveBack, RotateLeft, RotateRight,
-        ScaleDown, ScaleUp, Undo, Redo, Save, Load, ResetScene, ToggleAnimation
+        TogglePhysics, DropObject, ScaleDown, ScaleUp, Undo, Redo, Save, Load, ResetScene, ToggleAnimation
     };
 
     struct Button { int x, y, w, h; std::string label; Action action; };
@@ -348,6 +351,22 @@ private:
         case Action::MoveBack: history.record(scene); scene.moveSelected({0,0,moveStep}); setStatus("MOVED BACK"); break;
         case Action::RotateLeft: history.record(scene); scene.rotateSelected(-turnStep); setStatus("ROTATED"); break;
         case Action::RotateRight: history.record(scene); scene.rotateSelected(turnStep); setStatus("ROTATED"); break;
+        case Action::TogglePhysics:
+            if (scene.getSelectedIndex() == 0 || !scene.getSelectedObject()) {
+                setStatus("SELECT AN OBJECT FIRST");
+            } else {
+                history.record(scene);
+                setStatus(scene.toggleSelectedPhysics() ? "PHYSICS ENABLED" : "PHYSICS DISABLED");
+            }
+            break;
+        case Action::DropObject:
+            if (scene.getSelectedIndex() == 0 || !scene.getSelectedObject()) {
+                setStatus("SELECT AN OBJECT FIRST");
+            } else {
+                history.record(scene);
+                setStatus(scene.dropSelectedObject() ? "DROPPED - GRAVITY ENABLED" : "DROP FAILED");
+            }
+            break;
         case Action::ScaleDown: history.record(scene); scene.scaleSelected(-0.08f); setStatus("SCALED DOWN"); break;
         case Action::ScaleUp: history.record(scene); scene.scaleSelected(0.08f); setStatus("SCALED UP"); break;
         case Action::Undo: setStatus(history.undo(scene) ? "UNDO COMPLETE" : "NOTHING TO UNDO"); break;
