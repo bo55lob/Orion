@@ -321,11 +321,9 @@ private:
             break;
         case Action::SelectPrevious:
             if (scene.getObjectCount() > 1) {
-                const size_t current = scene.getSelectedIndex();
-                const size_t target = current <= 1 ? scene.getObjectCount() - 1 : current - 1;
-                const size_t steps = target < current
-                    ? current - target
-                    : (scene.getObjectCount() - current) + (target - 1);
+                // selectNext cycles through every non-floor object. Advancing
+                // N-2 times is equivalent to moving backwards once.
+                const size_t steps = scene.getObjectCount() - 2;
                 for (size_t i = 0; i < steps; ++i) scene.selectNext();
                 setStatus("SELECTION CHANGED");
             }
