@@ -345,7 +345,15 @@ public:
     bool isolateSelected() {
         if (selectedIndex == 0 || selectedIndex >= objects.size()) return false;
         for (size_t i = 1; i < objects.size(); ++i)
-            objects[i].visible = (i == selectedIndex);
+            objects[i].visible = false;
+        objects[selectedIndex].visible = true;
+        int ancestor = objects[selectedIndex].parentIndex;
+        size_t depth = 0;
+        while (ancestor >= 0 && static_cast<size_t>(ancestor) < objects.size() &&
+            ++depth <= objects.size()) {
+            objects[static_cast<size_t>(ancestor)].visible = true;
+            ancestor = objects[static_cast<size_t>(ancestor)].parentIndex;
+        }
         if (!objects.empty()) objects[0].visible = true;
         return true;
     }
@@ -358,6 +366,18 @@ public:
         return true;
     }
 
+    bool isVisibleInHierarchy(size_t index) const {
+        if (index >= objects.size()) return false;
+        int current = static_cast<int>(index);
+        size_t depth = 0;
+        while (current >= 0) {
+            const size_t currentIndex = static_cast<size_t>(current);
+            if (currentIndex >= objects.size() || !objects[currentIndex].visible ||
+                ++depth > objects.size()) return false;
+            current = objects[currentIndex].parentIndex;
+        }
+        return true;
+    }
 
     void invertObjectVisibility() {
         for (size_t i = 1; i < objects.size(); ++i)
@@ -365,7 +385,8 @@ public:
     }
 
     bool groundSelected() {
-        if (selectedIndex == 0 || selectedIndex >= objects.size()) return false;
+        if (selectedIndex == 0 || selectedIndex >= objects.size() ||
+            objects[selectedIndex].parentIndex >= 0) return false;
         SceneObject& object = objects[selectedIndex];
         object.transform.position.y = -0.83f + collisionHalfExtent(object).y;
         object.velocity = {0.0f, 0.0f, 0.0f};
@@ -649,6 +670,7 @@ public:
             if (object.transform.scale.x <= 0.0f || object.transform.scale.y <= 0.0f ||
                 object.transform.scale.z <= 0.0f) return false;
             if (object.mesh == MeshType::Floor && object.physicsEnabled) return false;
+            if (object.parentIndex >= 0 && object.physicsEnabled) return false;
             loaded.push_back(object);
         }
         if (loaded.front().mesh != MeshType::Floor) return false;
