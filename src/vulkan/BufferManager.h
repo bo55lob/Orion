@@ -11,12 +11,16 @@ public:
         VkQueue graphicsQueue, uint32_t graphicsQueueFamilyIndex);
     bool createCubeBuffers();
     bool createFloorBuffers();
+    bool createSphereBuffers();
     VkBuffer getVertexBuffer() const;
     VkBuffer getIndexBuffer() const;
     uint32_t getIndexCount() const;
     VkBuffer getFloorVertexBuffer() const;
     VkBuffer getFloorIndexBuffer() const;
     uint32_t getFloorIndexCount() const;
+    VkBuffer getSphereVertexBuffer() const;
+    VkBuffer getSphereIndexBuffer() const;
+    uint32_t getSphereIndexCount() const;
     void shutdown();
 
 private:
@@ -41,4 +45,9 @@ private:
     VkBuffer floorIndexBuffer = VK_NULL_HANDLE;
     VkDeviceMemory floorIndexMemory = VK_NULL_HANDLE;
     uint32_t floorIndexCount = 0;
+    VkBuffer sphereVertexBuffer = VK_NULL_HANDLE;
+    VkDeviceMemory sphereVertexMemory = VK_NULL_HANDLE;
+    VkBuffer sphereIndexBuffer = VK_NULL_HANDLE;
+    VkDeviceMemory sphereIndexMemory = VK_NULL_HANDLE;
+    uint32_t sphereIndexCount = 0;
 };
