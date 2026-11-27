@@ -202,7 +202,7 @@ public:
             if (selected) fill(18, listY - 2, width - 36, 18, 48, 89, 126);
             const std::string name = objects[i].name;
             const std::string hierarchyPrefix = objects[i].parentIndex >= 0 ? "  > " : "  ";
-            const std::string visibility = objects[i].visible ? "" : " HIDDEN";
+            const std::string visibility = scene.isVisibleInHierarchy(i) ? "" : " HIDDEN";
             text(24, listY, (selected ? "> " : "  ") + hierarchyPrefix + name +
                 " #" + std::to_string(i) + visibility,
                 1, selected ? 255 : 195, selected ? 255 : 205, selected ? 255 : 220);
@@ -219,7 +219,8 @@ public:
                 return out.str();
             };
             const std::string parentInfo = inspected->parentIndex >= 0
-                ? " CHILD OF #" + std::to_string(inspected->parentIndex) : " ROOT";
+                ? " CHILD OF " + scene.getObjects()[static_cast<size_t>(inspected->parentIndex)].name
+                : " ROOT";
             text(22, 143, (renaming ? "NAME " + renameBuffer + "_" : "NAME " + inspected->name) + parentInfo,
                 1, 171, 205, 222);
             text(22, 154, "LOCAL " + compactVec(inspected->transform.position),
