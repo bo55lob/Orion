@@ -235,6 +235,15 @@ public:
         return true;
     }
 
+    bool isSelectedIsolated() const {
+        if (selectedIndex == 0 || selectedIndex >= objects.size()) return false;
+        for (size_t i = 1; i < objects.size(); ++i) {
+            if (i != selectedIndex && objects[i].visible) return false;
+        }
+        return true;
+    }
+
+
     void invertObjectVisibility() {
         for (size_t i = 1; i < objects.size(); ++i)
             objects[i].visible = !objects[i].visible;
