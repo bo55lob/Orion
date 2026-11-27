@@ -262,7 +262,7 @@ int main() {
     double currentFrameWorkMs = 0.0;
 
     std::cout << "Use the clickable Orion Editor window for scene creation, selection, transforms, history, and save/load.\n"
-              << "F6 imports the next OBJ from assets/. F7 imports all OBJ files. F5 saves scene, F9 loads scene and restores its OBJ assets.\n"
+              << "F6 imports next OBJ, F7 imports all OBJ files. F11 pauses/resumes simulation; F12 advances one frame while paused. F5 saves, F9 loads scene and restores its OBJ assets.\n"
               << "F10 shows/hides the editor. Viewport navigation: WASD, right mouse to look, wheel to change FOV, Shift to sprint, R to reset camera, Escape to release mouse or exit.\n";
 
     auto recreateSwapchain = [&]() -> bool {
@@ -525,6 +525,21 @@ int main() {
                 case SDLK_PLUS: scene.scaleSelected(0.08f); break;
                 case SDLK_MINUS: scene.scaleSelected(-0.08f); break;
                 default: break;
+                }
+            } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
+                event.key.keysym.sym == SDLK_F11) {
+                scene.toggleSimulationPaused();
+                std::cout << (scene.isSimulationPaused()
+                    ? "Simulation paused. Press F12 to advance one frame.\n"
+                    : "Simulation resumed.\n");
+                editorUI.draw();
+            } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
+                event.key.keysym.sym == SDLK_F12) {
+                if (scene.isSimulationPaused()) {
+                    scene.requestSimulationStep();
+                    std::cout << "Single simulation step queued.\n";
+                } else {
+                    std::cout << "Pause simulation with F11 before single-stepping.\n";
                 }
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 event.key.keysym.sym == SDLK_F7) {
@@ -859,6 +874,7 @@ int main() {
                 << " | CPU " << averageWorkMs << " ms avg/" << peakWorkMs << " ms peak"
                 << " | Visible " << visibleObjects << "/" << scene.getObjectCount()
                 << " | Assets " << importedMeshPaths.size()
+                << " | " << (scene.isSimulationPaused() ? "PAUSED" : "SIM")
                 << " | Selected " << scene.getSelectedIndex()
                 << " | FOV " << static_cast<int>(fieldOfViewDegrees) << " deg";
             const std::string title = diagnostics.str();
