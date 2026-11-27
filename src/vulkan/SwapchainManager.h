@@ -30,6 +30,10 @@ private:
     VkExtent2D extent{};
     std::vector<VkFramebuffer> framebuffers;
     VkRenderPass renderPass = VK_NULL_HANDLE;
+    VkFormat depthFormat = VK_FORMAT_UNDEFINED;
+    VkImage depthImage = VK_NULL_HANDLE;
+    VkDeviceMemory depthImageMemory = VK_NULL_HANDLE;
+    VkImageView depthImageView = VK_NULL_HANDLE;
     uint32_t currentImageIndex = 0;
     uint32_t swapchainImageCount = 0;
 };
