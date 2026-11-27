@@ -1,5 +1,6 @@
 #include <array>
 #include <iostream>
+#include <string>
 #include <vector>
 
 #include <SDL_vulkan.h>
@@ -71,6 +72,28 @@ int main() {
 
     ResourceManager resourceManager;
     if (!resourceManager.initialize(device.getDevice())) {
+        resourceManager.shutdown();
+        pipelineManager.shutdown();
+        commandBufferPool.shutdown();
+        swapchainManager.shutdown();
+        device.shutdown();
+        windowManager.shutdown();
+        return 1;
+    }
+
+    const std::string shaderDirectory = ORION_SHADER_DIR;
+    const VkShaderModule vertexShader = pipelineManager.compileAndLoadShader(
+        shaderDirectory + "/triangle.vert.spv", VK_SHADER_STAGE_VERTEX_BIT);
+    const VkShaderModule fragmentShader = pipelineManager.compileAndLoadShader(
+        shaderDirectory + "/triangle.frag.spv", VK_SHADER_STAGE_FRAGMENT_BIT);
+    const VkPipelineLayout pipelineLayout = pipelineManager.createPipelineLayout({});
+    const VkPipeline graphicsPipeline = pipelineManager.createRenderPipeline(
+        pipelineLayout, vertexShader, fragmentShader, swapchainManager.getRenderPass(),
+        swapchainManager.getExtent().width, swapchainManager.getExtent().height);
+
+    if (vertexShader == VK_NULL_HANDLE || fragmentShader == VK_NULL_HANDLE ||
+        pipelineLayout == VK_NULL_HANDLE || graphicsPipeline == VK_NULL_HANDLE) {
+        std::cerr << "Failed to initialise the triangle graphics pipeline.\\n";
         resourceManager.shutdown();
         pipelineManager.shutdown();
         commandBufferPool.shutdown();
@@ -280,6 +303,19 @@ int main() {
         renderPassInfo.pClearValues = &clearValue;
 
         vkCmdBeginRenderPass(commandBuffer, &renderPassInfo, VK_SUBPASS_CONTENTS_INLINE);
+        vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, graphicsPipeline);
+
+        VkViewport viewport{};
+        viewport.width = static_cast<float>(swapchainManager.getExtent().width);
+        viewport.height = static_cast<float>(swapchainManager.getExtent().height);
+        viewport.minDepth = 0.0f;
+        viewport.maxDepth = 1.0f;
+        vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
+
+        VkRect2D scissor{};
+        scissor.extent = swapchainManager.getExtent();
+        vkCmdSetScissor(commandBuffer, 0, 1, &scissor);
+        vkCmdDraw(commandBuffer, 3, 1, 0, 0);
         vkCmdEndRenderPass(commandBuffer);
 
         result = vkEndCommandBuffer(commandBuffer);
