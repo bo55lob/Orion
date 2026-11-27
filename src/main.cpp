@@ -600,6 +600,7 @@ int main() {
         const Mat4 projection = Mat4::perspective(
             fieldOfViewDegrees * degreesToRadians, aspect, 0.1f, 100.0f);
         for (const SceneObject& object : scene.getObjects()) {
+            if (!object.visible) continue;
             const bool isFloor = object.mesh == MeshType::Floor;
             const bool isSphere = object.mesh == MeshType::Sphere;
             const bool isCylinder = object.mesh == MeshType::Cylinder;
