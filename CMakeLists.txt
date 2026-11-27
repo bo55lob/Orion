@@ -60,6 +60,7 @@ add_executable(Orion
     src/vulkan/CommandBufferPool.cpp
     src/vulkan/RenderPipelineManager.cpp
     src/vulkan/ResourceManager.cpp
+    src/vulkan/BufferManager.cpp
 )
 add_dependencies(Orion OrionShaders)
 
