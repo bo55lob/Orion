@@ -3,6 +3,7 @@
 #include <array>
 #include <cstring>
 #include <iostream>
+#include <cmath>
 #include <limits>
 
 bool BufferManager::initialize(VkPhysicalDevice selectedPhysicalDevice,
@@ -281,6 +282,74 @@ bool BufferManager::createFloorBuffers() {
     return true;
 }
 
+
+bool BufferManager::createSphereBuffers() {
+    if (device == VK_NULL_HANDLE || sphereVertexBuffer != VK_NULL_HANDLE ||
+        sphereIndexBuffer != VK_NULL_HANDLE) {
+        std::cerr << "BufferManager is not ready for sphere buffer creation.\\n";
+        return false;
+    }
+
+    constexpr uint32_t slices = 24;
+    constexpr uint32_t stacks = 16;
+    std::array<Vertex, (slices + 1) * (stacks + 1)> vertices{};
+    std::array<uint32_t, slices * stacks * 6> indices{};
+
+    size_t vertexIndex = 0;
+    for (uint32_t stack = 0; stack <= stacks; ++stack) {
+        const float v = static_cast<float>(stack) / static_cast<float>(stacks);
+        const float latitude = 1.57079632679f - v * 3.14159265359f;
+        const float ring = std::cos(latitude);
+        const float y = std::sin(latitude);
+        for (uint32_t slice = 0; slice <= slices; ++slice) {
+            const float u = static_cast<float>(slice) / static_cast<float>(slices);
+            const float longitude = u * 6.28318530718f;
+            const float x = ring * std::cos(longitude);
+            const float z = ring * std::sin(longitude);
+            vertices[vertexIndex++] = {
+                {0.5f * x, 0.5f * y, 0.5f * z},
+                {0.25f + 0.55f * (x + 1.0f) * 0.5f,
+                 0.35f + 0.45f * (y + 1.0f) * 0.5f,
+                 0.65f + 0.30f * (z + 1.0f) * 0.5f},
+                {x, y, z}
+            };
+        }
+    }
+
+    size_t index = 0;
+    for (uint32_t stack = 0; stack < stacks; ++stack) {
+        for (uint32_t slice = 0; slice < slices; ++slice) {
+            const uint32_t topLeft = stack * (slices + 1) + slice;
+            const uint32_t bottomLeft = (stack + 1) * (slices + 1) + slice;
+            indices[index++] = topLeft;
+            indices[index++] = bottomLeft;
+            indices[index++] = topLeft + 1;
+            indices[index++] = topLeft + 1;
+            indices[index++] = bottomLeft;
+            indices[index++] = bottomLeft + 1;
+        }
+    }
+
+    if (!createDeviceLocalBuffer(vertices.data(), sizeof(vertices),
+            VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, sphereVertexBuffer, sphereVertexMemory)) {
+        return false;
+    }
+    if (!createDeviceLocalBuffer(indices.data(), sizeof(indices),
+            VK_BUFFER_USAGE_INDEX_BUFFER_BIT, sphereIndexBuffer, sphereIndexMemory)) {
+        vkDestroyBuffer(device, sphereVertexBuffer, nullptr);
+        vkFreeMemory(device, sphereVertexMemory, nullptr);
+        sphereVertexBuffer = VK_NULL_HANDLE;
+        sphereVertexMemory = VK_NULL_HANDLE;
+        return false;
+    }
+    sphereIndexCount = static_cast<uint32_t>(indices.size());
+    return true;
+}
+
+VkBuffer BufferManager::getSphereVertexBuffer() const { return sphereVertexBuffer; }
+VkBuffer BufferManager::getSphereIndexBuffer() const { return sphereIndexBuffer; }
+uint32_t BufferManager::getSphereIndexCount() const { return sphereIndexCount; }
+
 VkBuffer BufferManager::getFloorVertexBuffer() const { return floorVertexBuffer; }
 VkBuffer BufferManager::getFloorIndexBuffer() const { return floorIndexBuffer; }
 uint32_t BufferManager::getFloorIndexCount() const { return floorIndexCount; }
@@ -291,6 +360,10 @@ uint32_t BufferManager::getIndexCount() const { return indexCount; }
 
 void BufferManager::shutdown() {
     if (device != VK_NULL_HANDLE) {
+        if (sphereIndexBuffer != VK_NULL_HANDLE) vkDestroyBuffer(device, sphereIndexBuffer, nullptr);
+        if (sphereIndexMemory != VK_NULL_HANDLE) vkFreeMemory(device, sphereIndexMemory, nullptr);
+        if (sphereVertexBuffer != VK_NULL_HANDLE) vkDestroyBuffer(device, sphereVertexBuffer, nullptr);
+        if (sphereVertexMemory != VK_NULL_HANDLE) vkFreeMemory(device, sphereVertexMemory, nullptr);
         if (floorIndexBuffer != VK_NULL_HANDLE) vkDestroyBuffer(device, floorIndexBuffer, nullptr);
         if (floorIndexMemory != VK_NULL_HANDLE) vkFreeMemory(device, floorIndexMemory, nullptr);
         if (floorVertexBuffer != VK_NULL_HANDLE) vkDestroyBuffer(device, floorVertexBuffer, nullptr);
@@ -308,6 +381,11 @@ void BufferManager::shutdown() {
     transferCommandPool = VK_NULL_HANDLE;
     indexCount = 0;
     floorIndexCount = 0;
+    sphereIndexCount = 0;
+    sphereIndexBuffer = VK_NULL_HANDLE;
+    sphereIndexMemory = VK_NULL_HANDLE;
+    sphereVertexBuffer = VK_NULL_HANDLE;
+    sphereVertexMemory = VK_NULL_HANDLE;
     floorIndexBuffer = VK_NULL_HANDLE;
     floorIndexMemory = VK_NULL_HANDLE;
     floorVertexBuffer = VK_NULL_HANDLE;
