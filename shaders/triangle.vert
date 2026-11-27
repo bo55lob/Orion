@@ -11,9 +11,12 @@ layout(push_constant) uniform TransformPushConstants {
 
 layout(location = 0) out vec3 vertexColor;
 layout(location = 1) out vec3 worldNormal;
+layout(location = 2) out vec3 worldPosition;
 
 void main() {
+    vec4 worldPosition4 = transform.model * vec4(inPosition, 1.0);
     gl_Position = transform.mvp * vec4(inPosition, 1.0);
     vertexColor = inColor;
     worldNormal = normalize(mat3(transform.model) * inNormal);
+    worldPosition = worldPosition4.xyz;
 }
