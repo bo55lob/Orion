@@ -414,11 +414,11 @@ bool BufferManager::createCylinderBuffers() {
 }
 
 bool BufferManager::createImportedBuffers(const std::vector<Vertex>& vertices,
-    const std::vector<uint32_t>& indices) {
+    const std::vector<uint32_t>& indices, uint32_t& assetIndex) {
+    assetIndex = UINT32_MAX;
     if (device == VK_NULL_HANDLE || vertices.empty() || indices.empty() ||
-        importedVertexBuffer != VK_NULL_HANDLE || importedIndexBuffer != VK_NULL_HANDLE ||
-        indices.size() > UINT32_MAX) {
-        std::cerr << "Imported mesh upload rejected: invalid state or mesh data.\\n";
+        indices.size() > UINT32_MAX || importedMeshes.size() >= 4096) {
+        std::cerr << "Imported mesh upload rejected: invalid state, mesh data, or asset limit.\\n";
         return false;
     }
     for (uint32_t index : indices) {
@@ -427,24 +427,31 @@ bool BufferManager::createImportedBuffers(const std::vector<Vertex>& vertices,
             return false;
         }
     }
+    ImportedMeshBuffers mesh;
     if (!createDeviceLocalBuffer(vertices.data(), vertices.size() * sizeof(Vertex),
-            VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, importedVertexBuffer, importedVertexMemory))
+            VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, mesh.vertexBuffer, mesh.vertexMemory))
         return false;
     if (!createDeviceLocalBuffer(indices.data(), indices.size() * sizeof(uint32_t),
-            VK_BUFFER_USAGE_INDEX_BUFFER_BIT, importedIndexBuffer, importedIndexMemory)) {
-        vkDestroyBuffer(device, importedVertexBuffer, nullptr);
-        vkFreeMemory(device, importedVertexMemory, nullptr);
-        importedVertexBuffer = VK_NULL_HANDLE;
-        importedVertexMemory = VK_NULL_HANDLE;
+            VK_BUFFER_USAGE_INDEX_BUFFER_BIT, mesh.indexBuffer, mesh.indexMemory)) {
+        vkDestroyBuffer(device, mesh.vertexBuffer, nullptr);
+        vkFreeMemory(device, mesh.vertexMemory, nullptr);
         return false;
     }
-    importedIndexCount = static_cast<uint32_t>(indices.size());
+    mesh.indexCount = static_cast<uint32_t>(indices.size());
+    importedMeshes.push_back(mesh);
+    assetIndex = static_cast<uint32_t>(importedMeshes.size() - 1);
     return true;
 }
 
-VkBuffer BufferManager::getImportedVertexBuffer() const { return importedVertexBuffer; }
-VkBuffer BufferManager::getImportedIndexBuffer() const { return importedIndexBuffer; }
-uint32_t BufferManager::getImportedIndexCount() const { return importedIndexCount; }
+VkBuffer BufferManager::getImportedVertexBuffer(uint32_t assetIndex) const {
+    return assetIndex < importedMeshes.size() ? importedMeshes[assetIndex].vertexBuffer : VK_NULL_HANDLE;
+}
+VkBuffer BufferManager::getImportedIndexBuffer(uint32_t assetIndex) const {
+    return assetIndex < importedMeshes.size() ? importedMeshes[assetIndex].indexBuffer : VK_NULL_HANDLE;
+}
+uint32_t BufferManager::getImportedIndexCount(uint32_t assetIndex) const {
+    return assetIndex < importedMeshes.size() ? importedMeshes[assetIndex].indexCount : 0;
+}
 
 VkBuffer BufferManager::getCylinderVertexBuffer() const { return cylinderVertexBuffer; }
 VkBuffer BufferManager::getCylinderIndexBuffer() const { return cylinderIndexBuffer; }
@@ -464,10 +471,12 @@ uint32_t BufferManager::getIndexCount() const { return indexCount; }
 
 void BufferManager::shutdown() {
     if (device != VK_NULL_HANDLE) {
-        if (importedIndexBuffer != VK_NULL_HANDLE) vkDestroyBuffer(device, importedIndexBuffer, nullptr);
-        if (importedIndexMemory != VK_NULL_HANDLE) vkFreeMemory(device, importedIndexMemory, nullptr);
-        if (importedVertexBuffer != VK_NULL_HANDLE) vkDestroyBuffer(device, importedVertexBuffer, nullptr);
-        if (importedVertexMemory != VK_NULL_HANDLE) vkFreeMemory(device, importedVertexMemory, nullptr);
+        for (ImportedMeshBuffers& mesh : importedMeshes) {
+            if (mesh.indexBuffer != VK_NULL_HANDLE) vkDestroyBuffer(device, mesh.indexBuffer, nullptr);
+            if (mesh.indexMemory != VK_NULL_HANDLE) vkFreeMemory(device, mesh.indexMemory, nullptr);
+            if (mesh.vertexBuffer != VK_NULL_HANDLE) vkDestroyBuffer(device, mesh.vertexBuffer, nullptr);
+            if (mesh.vertexMemory != VK_NULL_HANDLE) vkFreeMemory(device, mesh.vertexMemory, nullptr);
+        }
         if (cylinderIndexBuffer != VK_NULL_HANDLE) vkDestroyBuffer(device, cylinderIndexBuffer, nullptr);
         if (cylinderIndexMemory != VK_NULL_HANDLE) vkFreeMemory(device, cylinderIndexMemory, nullptr);
         if (cylinderVertexBuffer != VK_NULL_HANDLE) vkDestroyBuffer(device, cylinderVertexBuffer, nullptr);
@@ -495,11 +504,7 @@ void BufferManager::shutdown() {
     floorIndexCount = 0;
     sphereIndexCount = 0;
     cylinderIndexCount = 0;
-    importedIndexCount = 0;
-    importedIndexBuffer = VK_NULL_HANDLE;
-    importedIndexMemory = VK_NULL_HANDLE;
-    importedVertexBuffer = VK_NULL_HANDLE;
-    importedVertexMemory = VK_NULL_HANDLE;
+    importedMeshes.clear();
     cylinderIndexBuffer = VK_NULL_HANDLE;
     cylinderIndexMemory = VK_NULL_HANDLE;
     cylinderVertexBuffer = VK_NULL_HANDLE;
