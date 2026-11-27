@@ -144,9 +144,121 @@ public:
                     mesh.error = "Face has fewer than three vertices at line " + std::to_string(lineNumber);
                     return mesh;
                 }
-                for (size_t tri = 1; tri + 1 < face.size(); ++tri) {
+
+                // Ear clipping handles concave polygons without the overlapping
+                // triangles produced by a simple fan. Project onto the dominant
+                // plane of the polygon's Newell normal to preserve its winding.
+                double polygonNormal[3]{};
+                for (size_t i = 0; i < face.size(); ++i) {
+                    const auto& current = positions[face[i].position];
+                    const auto& next = positions[face[(i + 1) % face.size()].position];
+                    polygonNormal[0] += (static_cast<double>(current[1]) - next[1]) *
+                        (static_cast<double>(current[2]) + next[2]);
+                    polygonNormal[1] += (static_cast<double>(current[2]) - next[2]) *
+                        (static_cast<double>(current[0]) + next[0]);
+                    polygonNormal[2] += (static_cast<double>(current[0]) - next[0]) *
+                        (static_cast<double>(current[1]) + next[1]);
+                }
+                int droppedAxis = 0;
+                if (std::abs(polygonNormal[1]) > std::abs(polygonNormal[droppedAxis]))
+                    droppedAxis = 1;
+                if (std::abs(polygonNormal[2]) > std::abs(polygonNormal[droppedAxis]))
+                    droppedAxis = 2;
+                if (std::abs(polygonNormal[droppedAxis]) < 1e-18) {
+                    mesh.error = "Degenerate polygon at line " + std::to_string(lineNumber);
+                    return mesh;
+                }
+
+                auto project = [&](const FaceIndex& index) {
+                    const auto& p = positions[index.position];
+                    if (droppedAxis == 0) return std::array<double, 2>{p[1], p[2]};
+                    if (droppedAxis == 1) return std::array<double, 2>{p[0], p[2]};
+                    return std::array<double, 2>{p[0], p[1]};
+                };
+                std::vector<std::array<double, 2>> projected;
+                projected.reserve(face.size());
+                double minU = std::numeric_limits<double>::max();
+                double minV = std::numeric_limits<double>::max();
+                double maxU = std::numeric_limits<double>::lowest();
+                double maxV = std::numeric_limits<double>::lowest();
+                for (const FaceIndex& index : face) {
+                    const auto point = project(index);
+                    projected.push_back(point);
+                    minU = std::min(minU, point[0]);
+                    minV = std::min(minV, point[1]);
+                    maxU = std::max(maxU, point[0]);
+                    maxV = std::max(maxV, point[1]);
+                }
+                const double projectedExtent = std::max(maxU - minU, maxV - minV);
+                const double epsilon = std::max(1e-30, projectedExtent * projectedExtent * 1e-12);
+                auto cross2 = [](const std::array<double, 2>& a,
+                                 const std::array<double, 2>& b,
+                                 const std::array<double, 2>& c) {
+                    return (b[0] - a[0]) * (c[1] - a[1]) -
+                        (b[1] - a[1]) * (c[0] - a[0]);
+                };
+                double signedAreaTwice = 0.0;
+                for (size_t i = 0; i < projected.size(); ++i) {
+                    const auto& a = projected[i];
+                    const auto& b = projected[(i + 1) % projected.size()];
+                    signedAreaTwice += a[0] * b[1] - b[0] * a[1];
+                }
+                if (std::abs(signedAreaTwice) <= epsilon) {
+                    mesh.error = "Degenerate or self-collapsed polygon at line " +
+                        std::to_string(lineNumber);
+                    return mesh;
+                }
+                const double winding = signedAreaTwice > 0.0 ? 1.0 : -1.0;
+                auto pointInTriangle = [&](const std::array<double, 2>& point,
+                    const std::array<double, 2>& a, const std::array<double, 2>& b,
+                    const std::array<double, 2>& d) {
+                    return cross2(a, b, point) * winding >= -epsilon &&
+                        cross2(b, d, point) * winding >= -epsilon &&
+                        cross2(d, a, point) * winding >= -epsilon;
+                };
+
+                std::vector<size_t> remaining(face.size());
+                for (size_t i = 0; i < remaining.size(); ++i) remaining[i] = i;
+                std::vector<std::array<FaceIndex, 3>> triangles;
+                triangles.reserve(face.size() - 2);
+                while (remaining.size() > 3) {
+                    bool clippedEar = false;
+                    for (size_t i = 0; i < remaining.size(); ++i) {
+                        const size_t previous = remaining[(i + remaining.size() - 1) % remaining.size()];
+                        const size_t current = remaining[i];
+                        const size_t next = remaining[(i + 1) % remaining.size()];
+                        const auto& a = projected[previous];
+                        const auto& b = projected[current];
+                        const auto& d = projected[next];
+                        if (cross2(a, b, d) * winding <= epsilon) continue;
+
+                        bool containsVertex = false;
+                        for (size_t candidate : remaining) {
+                            if (candidate == previous || candidate == current || candidate == next)
+                                continue;
+                            if (pointInTriangle(projected[candidate], a, b, d)) {
+                                containsVertex = true;
+                                break;
+                            }
+                        }
+                        if (containsVertex) continue;
+
+                        triangles.push_back({face[previous], face[current], face[next]});
+                        remaining.erase(remaining.begin() + static_cast<std::ptrdiff_t>(i));
+                        clippedEar = true;
+                        break;
+                    }
+                    if (!clippedEar) {
+                        mesh.error = "Could not triangulate polygon (possibly self-intersecting) at line " +
+                            std::to_string(lineNumber);
+                        return mesh;
+                    }
+                }
+                triangles.push_back({
+                    face[remaining[0]], face[remaining[1]], face[remaining[2]]});
+
+                for (const auto& triIndices : triangles) {
                     const size_t currentTriangle = ++triangleSerial;
-                    const FaceIndex triIndices[] = {face[0], face[tri], face[tri + 1]};
                     const auto& a = positions[triIndices[0].position];
                     const auto& b = positions[triIndices[1].position];
                     const auto& c = positions[triIndices[2].position];
