@@ -826,6 +826,15 @@ public:
                 ancestor = loaded[static_cast<size_t>(ancestor)].parentIndex;
             }
         }
+        // A dynamic body cannot own static children: their inherited movement
+        // would bypass the independent-body collision solver.
+        for (size_t i = 0; i < loaded.size(); ++i) {
+            int ancestor = loaded[i].parentIndex;
+            while (ancestor >= 0) {
+                if (loaded[static_cast<size_t>(ancestor)].physicsEnabled) return false;
+                ancestor = loaded[static_cast<size_t>(ancestor)].parentIndex;
+            }
+        }
         objects = std::move(loaded);
         // Repair duplicate names from older files and enforce the editor's unique-name invariant.
         for (size_t i = 0; i < objects.size(); ++i)
@@ -1112,7 +1121,9 @@ private:
     }
 
     static Vec3 collisionLocalHalfExtent(const SceneObject& object) {
-        const float base = object.mesh == MeshType::Cube ? 0.5f : 1.0f;
+        // Built-in primitive meshes are centred in a 1-unit local AABB.
+        // Imported meshes are normalized to a maximum dimension of 2 units.
+        const float base = object.mesh == MeshType::Imported ? 1.0f : 0.5f;
         return {base, base, base};
     }
 
