@@ -186,7 +186,9 @@ public:
                     << value.x << "," << value.y << "," << value.z;
                 return out.str();
             };
-            text(22, 143, (renaming ? "NAME " + renameBuffer + "_" : "NAME " + inspected->name),\n                1, 171, 205, 222);\n            text(22, 154, "POS " + compactVec(inspected->transform.position),
+            text(22, 143, (renaming ? "NAME " + renameBuffer + "_" : "NAME " + inspected->name),
+                1, 171, 205, 222);
+            text(22, 154, "POS " + compactVec(inspected->transform.position),
                 1, 171, 205, 222);
             text(22, 165, "ROT " + compactVec(inspected->transform.rotation) +
                 "  SCL " + compactVec(inspected->transform.scale),
