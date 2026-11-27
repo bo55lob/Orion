@@ -203,7 +203,7 @@ int main() {
     Uint64 titleUpdateTime = previousFrameTime;
     uint32_t titleFrameCount = 0;
 
-    std::cout << "Controls: WASD move, Space/Ctrl up/down, hold right mouse to look, mouse wheel adjusts FOV, 1/2/3 spawn cube/sphere/cylinder, Backspace removes the last object, P pause animation, Shift sprint, R reset camera, Escape releases mouse or exits.\n";
+    std::cout << "Controls: WASD move, right mouse look, wheel FOV, 1/2/3 spawn, Backspace delete, Tab select object, arrows move selected, PageUp/PageDown move vertically, Q/E rotate, +/- scale, F5 save scene, F9 load scene, F1 reset scene, P pause, Shift sprint, R reset camera, Escape releases mouse or exits.\n";
 
     auto recreateSwapchain = [&]() -> bool {
         int width = 0;
@@ -324,6 +324,55 @@ int main() {
                 fieldOfViewDegrees = std::clamp(
                     fieldOfViewDegrees - static_cast<float>(event.wheel.y) * 3.0f,
                     30.0f, 90.0f);
+            } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
+                event.key.keysym.sym == SDLK_TAB) {
+                scene.selectNext();
+                const SceneObject* selected = scene.getSelectedObject();
+                if (selected) {
+                    const char* meshName = selected->mesh == MeshType::Cube ? "cube" :
+                        (selected->mesh == MeshType::Sphere ? "sphere" :
+                        (selected->mesh == MeshType::Cylinder ? "cylinder" : "floor"));
+                    std::cout << "Selected " << meshName << " #" << scene.getSelectedIndex()
+                              << " at (" << selected->transform.position.x << ", "
+                              << selected->transform.position.y << ", "
+                              << selected->transform.position.z << ").\n";
+                }
+            } else if (event.type == SDL_KEYDOWN &&
+                (event.key.keysym.sym == SDLK_LEFT || event.key.keysym.sym == SDLK_RIGHT ||
+                 event.key.keysym.sym == SDLK_UP || event.key.keysym.sym == SDLK_DOWN ||
+                 event.key.keysym.sym == SDLK_PAGEUP || event.key.keysym.sym == SDLK_PAGEDOWN ||
+                 event.key.keysym.sym == SDLK_q || event.key.keysym.sym == SDLK_e ||
+                 event.key.keysym.sym == SDLK_EQUALS || event.key.keysym.sym == SDLK_PLUS ||
+                 event.key.keysym.sym == SDLK_MINUS)) {
+                constexpr float step = 0.12f;
+                switch (event.key.keysym.sym) {
+                case SDLK_LEFT: scene.moveSelected({-step, 0.0f, 0.0f}); break;
+                case SDLK_RIGHT: scene.moveSelected({step, 0.0f, 0.0f}); break;
+                case SDLK_UP: scene.moveSelected({0.0f, 0.0f, -step}); break;
+                case SDLK_DOWN: scene.moveSelected({0.0f, 0.0f, step}); break;
+                case SDLK_PAGEUP: scene.moveSelected({0.0f, step, 0.0f}); break;
+                case SDLK_PAGEDOWN: scene.moveSelected({0.0f, -step, 0.0f}); break;
+                case SDLK_q: scene.rotateSelected(-0.12f); break;
+                case SDLK_e: scene.rotateSelected(0.12f); break;
+                case SDLK_EQUALS:
+                case SDLK_PLUS: scene.scaleSelected(0.08f); break;
+                case SDLK_MINUS: scene.scaleSelected(-0.08f); break;
+                default: break;
+                }
+            } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
+                event.key.keysym.sym == SDLK_F5) {
+                std::cout << (scene.save("orion_scene.txt")
+                    ? "Scene saved to orion_scene.txt.\n"
+                    : "Failed to save scene.\n");
+            } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
+                event.key.keysym.sym == SDLK_F9) {
+                std::cout << (scene.load("orion_scene.txt")
+                    ? "Scene loaded from orion_scene.txt.\n"
+                    : "Scene load failed; current scene was kept.\n");
+            } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
+                event.key.keysym.sym == SDLK_F1) {
+                scene.reset();
+                std::cout << "Scene reset to its default layout.\n";
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 event.key.keysym.sym == SDLK_r) {
                 camera = Camera{};
@@ -536,7 +585,8 @@ int main() {
             const double elapsedSeconds = static_cast<double>(titleNow - titleUpdateTime) / 1000.0;
             const double fps = static_cast<double>(titleFrameCount) / elapsedSeconds;
             const std::string title = "Orion | " + std::to_string(static_cast<int>(fps)) +
-                " FPS | " + std::to_string(scene.getObjectCount()) + " objects | FOV " +
+                " FPS | " + std::to_string(scene.getObjectCount()) + " objects | Selected " +
+                std::to_string(scene.getSelectedIndex()) + " | FOV " +
                 std::to_string(static_cast<int>(fieldOfViewDegrees)) + " deg";
             SDL_SetWindowTitle(windowManager.getWindow(), title.c_str());
             titleUpdateTime = titleNow;
