@@ -114,6 +114,7 @@ public:
             draw();
             return true;
         }
+        if (renaming && event.type == SDL_MOUSEBUTTONDOWN) return true;
         if (event.type == SDL_MOUSEMOTION) {
             mouseX = event.motion.x;
             mouseY = event.motion.y;
@@ -130,7 +131,7 @@ public:
                 const size_t index = first + static_cast<size_t>(row);
                 if (row >= 0 && index < objects.size()) {
                     scene.selectIndex(index);
-                    setStatus("SELECTED " + meshName(objects[index].mesh));
+                    setStatus("SELECTED " + objects[index].name);
                     draw();
                     return true;
                 }
