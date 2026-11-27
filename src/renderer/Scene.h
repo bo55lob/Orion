@@ -727,7 +727,6 @@ public:
                 object.transform.scale.z <= 0.0f) return false;
             if (object.mesh == MeshType::Floor && object.physicsEnabled) return false;
             if (object.parentIndex >= 0 && object.physicsEnabled) return false;
-            if (object.parentIndex >= 0 && object.physicsEnabled) return false;
             loaded.push_back(object);
         }
         if (loaded.front().mesh != MeshType::Floor) return false;
