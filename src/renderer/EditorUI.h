@@ -46,7 +46,7 @@ public:
     void render(VkCommandBuffer commandBuffer);
 
     void toggleVisibility();
-    bool isVisible() const { return visible; }
+    bool isVisible() const { return visible && isAvailable(); }
     bool isAvailable() const { return contextCreated && sdlBackendReady && vulkanBackendReady; }
     bool isViewportFocused() const { return viewportFocused; }
     bool isViewportHovered() const { return viewportHovered; }
