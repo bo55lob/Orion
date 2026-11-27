@@ -10,9 +10,13 @@ public:
     bool initialize(VkPhysicalDevice physicalDevice, VkDevice device,
         VkQueue graphicsQueue, uint32_t graphicsQueueFamilyIndex);
     bool createCubeBuffers();
+    bool createFloorBuffers();
     VkBuffer getVertexBuffer() const;
     VkBuffer getIndexBuffer() const;
     uint32_t getIndexCount() const;
+    VkBuffer getFloorVertexBuffer() const;
+    VkBuffer getFloorIndexBuffer() const;
+    uint32_t getFloorIndexCount() const;
     void shutdown();
 
 private:
@@ -32,4 +36,9 @@ private:
     VkBuffer indexBuffer = VK_NULL_HANDLE;
     VkDeviceMemory indexMemory = VK_NULL_HANDLE;
     uint32_t indexCount = 0;
+    VkBuffer floorVertexBuffer = VK_NULL_HANDLE;
+    VkDeviceMemory floorVertexMemory = VK_NULL_HANDLE;
+    VkBuffer floorIndexBuffer = VK_NULL_HANDLE;
+    VkDeviceMemory floorIndexMemory = VK_NULL_HANDLE;
+    uint32_t floorIndexCount = 0;
 };
