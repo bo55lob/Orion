@@ -310,6 +310,7 @@ int main() {
                 };
                 const MeshType mesh = event.key.keysym.sym == SDLK_1 ? MeshType::Cube :
                     (event.key.keysym.sym == SDLK_2 ? MeshType::Sphere : MeshType::Cylinder);
+                sceneHistory.record(scene);
                 scene.addObject(mesh, spawnPosition);
                 std::cout << "Spawned "
                           << (mesh == MeshType::Cube ? "cube" :
@@ -317,6 +318,7 @@ int main() {
                           << ". Scene objects: " << scene.getObjectCount() << '\n';
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 event.key.keysym.sym == SDLK_BACKSPACE) {
+                sceneHistory.record(scene);
                 if (scene.removeLastObject())
                     std::cout << "Removed last scene object. Scene objects: "
                               << scene.getObjectCount() << '\n';
@@ -324,6 +326,7 @@ int main() {
                     std::cout << "The floor cannot be removed.\n";
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 event.key.keysym.sym == SDLK_DELETE) {
+                sceneHistory.record(scene);
                 if (scene.removeSelected())
                     std::cout << "Deleted selected object. Scene objects: "
                               << scene.getObjectCount() << '\n';
@@ -331,6 +334,7 @@ int main() {
                     std::cout << "Select a non-floor object before deleting.\n";
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 event.key.keysym.sym == SDLK_d && (event.key.keysym.mod & KMOD_CTRL)) {
+                sceneHistory.record(scene);
                 if (scene.duplicateSelected())
                     std::cout << "Duplicated object; the copy is now selected. Scene objects: "
                               << scene.getObjectCount() << '\n';
@@ -380,13 +384,14 @@ int main() {
                               << selected->transform.position.y << ", "
                               << selected->transform.position.z << ").\n";
                 }
-            } else if (event.type == SDL_KEYDOWN &&
+            } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 (event.key.keysym.sym == SDLK_LEFT || event.key.keysym.sym == SDLK_RIGHT ||
                  event.key.keysym.sym == SDLK_UP || event.key.keysym.sym == SDLK_DOWN ||
                  event.key.keysym.sym == SDLK_PAGEUP || event.key.keysym.sym == SDLK_PAGEDOWN ||
                  event.key.keysym.sym == SDLK_q || event.key.keysym.sym == SDLK_e ||
                  event.key.keysym.sym == SDLK_EQUALS || event.key.keysym.sym == SDLK_PLUS ||
                  event.key.keysym.sym == SDLK_MINUS)) {
+                sceneHistory.record(scene);
                 constexpr float step = 0.12f;
                 switch (event.key.keysym.sym) {
                 case SDLK_LEFT: scene.moveSelected({-step, 0.0f, 0.0f}); break;
@@ -409,11 +414,13 @@ int main() {
                     : "Failed to save scene.\n");
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 event.key.keysym.sym == SDLK_F9) {
+                sceneHistory.record(scene);
                 std::cout << (scene.load("orion_scene.txt")
                     ? "Scene loaded from orion_scene.txt.\n"
                     : "Scene load failed; current scene was kept.\n");
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 event.key.keysym.sym == SDLK_F1) {
+                sceneHistory.record(scene);
                 scene.reset();
                 std::cout << "Scene reset to its default layout.\n";
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
