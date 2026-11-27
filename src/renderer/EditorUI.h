@@ -2,6 +2,7 @@
 
 #include <SDL.h>
 #include <vulkan/vulkan.h>
+#include <imgui.h>
 
 #include <array>
 #include <cstddef>
@@ -79,6 +80,7 @@ private:
     bool showDiagnostics = false;
     bool showScene = true;
     bool autoScrollConsole = true;
+    bool resetLayoutRequested = false;
 
     float viewportMinX = 0.0f;
     float viewportMinY = 0.0f;
