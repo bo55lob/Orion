@@ -895,13 +895,19 @@ int main() {
                 namespace fs = std::filesystem;
                 std::vector<std::string> candidates;
                 std::error_code directoryError;
-                for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator("assets", directoryError)) {
-                    if (directoryError) break;
-                    if (!entry.is_regular_file(directoryError)) continue;
-                    std::string extension = entry.path().extension().string();
-                    std::transform(extension.begin(), extension.end(), extension.begin(),
-                        [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
-                    if (extension == ".obj") candidates.push_back(entry.path().generic_string());
+                fs::directory_iterator iterator("assets", directoryError);
+                const fs::directory_iterator end;
+                while (!directoryError && iterator != end) {
+                    const fs::directory_entry& entry = *iterator;
+                    std::error_code entryError;
+                    if (entry.is_regular_file(entryError) && !entryError) {
+                        std::string extension = entry.path().extension().string();
+                        std::transform(extension.begin(), extension.end(), extension.begin(),
+                            [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+                        if (extension == ".obj")
+                            candidates.push_back(entry.path().generic_string());
+                    }
+                    iterator.increment(directoryError);
                 }
                 std::sort(candidates.begin(), candidates.end());
                 const bool batchImportEvent =
