@@ -358,11 +358,15 @@ int main() {
     size_t pendingBatchImportEvents = 0;
     SceneHistory sceneHistory;
     EditorUI editorUI(scene, sceneHistory, camera);
-    if (editorUI.isAvailable()) {
-        std::cout << "Orion Editor window opened. Use its buttons to edit the scene.\n";
-        editorUI.draw();
+    bool editorReady = editorUI.initialize(
+        windowManager.getWindow(), device.getInstance(), device.getPhysicalDevice(),
+        device.getDevice(), device.getGraphicsQueue(),
+        device.getGraphicsQueueFamilyIndex(), swapchainManager.getRenderPass(),
+        static_cast<uint32_t>(swapchainManager.getSwapchainImages().size()));
+    if (editorReady) {
+        std::cout << "Orion integrated editor workspace initialized.\n";
     } else {
-        std::cerr << "Could not create Orion Editor window; keyboard controls remain available.\n";
+        std::cerr << "Orion editor UI initialization failed; continuing with viewport controls.\n";
     }
     auto restoreImportedAssetsFromScene = [&]() {
         namespace fs = std::filesystem;
@@ -409,6 +413,9 @@ int main() {
     size_t frameSampleCount = 0;
     size_t frameSampleCursor = 0;
     double currentFrameWorkMs = 0.0;
+    size_t previousDrawCalls = 0;
+    size_t previousTriangles = 0;
+    size_t previousCulledObjects = 0;
 
     std::cout << "Use the clickable Orion Editor window for scene creation, selection, transforms, history, and save/load.\n"
               << "F6 imports next OBJ, F7 imports all OBJ files. F11 pauses/resumes simulation; F12 advances one frame while paused. F5 saves, F9 loads scene and restores its OBJ assets.\n"
@@ -446,7 +453,8 @@ int main() {
             return false;
         }
 
-        // Destroy the pipeline before its render pass and framebuffers.
+        // Both renderers own pipelines tied to the current render pass.
+        if (editorReady) editorUI.shutdownVulkanBackend();
         pipelineManager.destroyRenderPipeline();
         swapchainManager.shutdown();
         if (!swapchainManager.initialize(device.getDevice(), device.getPhysicalDevice(),
@@ -462,6 +470,12 @@ int main() {
         if (graphicsPipeline == VK_NULL_HANDLE) {
             std::cerr << "Graphics pipeline recreation failed.\n";
             return false;
+        }
+        if (editorReady && !editorUI.initializeVulkanBackend(
+                swapchainManager.getRenderPass(),
+                static_cast<uint32_t>(swapchainManager.getSwapchainImages().size()))) {
+            std::cerr << "Dear ImGui Vulkan renderer could not be recreated.\n";
+            editorReady = false;
         }
         imagesInFlight.assign(swapchainManager.getSwapchainImages().size(), VK_NULL_HANDLE);
 
@@ -501,34 +515,7 @@ int main() {
 
         SDL_Event event{};
         while (SDL_PollEvent(&event)) {
-            if (editorUI.handleEvent(event)) {
-                const Uint32 viewportId = SDL_GetWindowID(windowManager.getWindow());
-                if (editorUI.consumeImportRequest()) {
-                    SDL_Event importEvent{};
-                    importEvent.type = SDL_KEYDOWN;
-                    importEvent.key.windowID = viewportId;
-                    importEvent.key.repeat = 0;
-                    importEvent.key.keysym.sym = SDLK_F6;
-                    SDL_PushEvent(&importEvent);
-                }
-                if (editorUI.consumeImportAllRequest()) {
-                    SDL_Event importEvent{};
-                    importEvent.type = SDL_KEYDOWN;
-                    importEvent.key.windowID = viewportId;
-                    importEvent.key.repeat = 0;
-                    importEvent.key.keysym.sym = SDLK_F7;
-                    SDL_PushEvent(&importEvent);
-                }
-                if (editorUI.consumeLoadRequest()) {
-                    SDL_Event loadEvent{};
-                    loadEvent.type = SDL_KEYDOWN;
-                    loadEvent.key.windowID = viewportId;
-                    loadEvent.key.repeat = 0;
-                    loadEvent.key.keysym.sym = SDLK_F9;
-                    SDL_PushEvent(&loadEvent);
-                }
-                continue;
-            }
+            if (editorUI.handleEvent(event)) continue;
             const Uint32 viewportWindowId = SDL_GetWindowID(windowManager.getWindow());
             if ((event.type == SDL_KEYDOWN || event.type == SDL_KEYUP) &&
                 event.key.windowID != viewportWindowId) continue;
@@ -564,14 +551,14 @@ int main() {
                 std::cout << (scene.unparentSelected()
                     ? "Selected object detached from its parent; local transform retained.\n"
                     : "Selected object has no parent.\n");
-                editorUI.draw();
+                
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 event.key.keysym.sym == SDLK_p && (event.key.keysym.mod & KMOD_CTRL)) {
                 sceneHistory.record(scene);
                 std::cout << (scene.parentPreviousSelectionToSelected()
                     ? "Previous selection attached to current selection as its child.\n"
                     : "Select the child first, then its parent; floor and cyclic parenting are not allowed.\n");
-                editorUI.draw();
+                
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 event.key.keysym.sym == SDLK_p &&
                 !(event.key.keysym.mod & (KMOD_CTRL | KMOD_ALT | KMOD_SHIFT))) {
@@ -652,20 +639,20 @@ int main() {
                 } else {
                     std::cout << "Select a non-floor object to isolate.\n";
                 }
-                editorUI.draw();
+                
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 (event.key.keysym.mod & KMOD_CTRL) && (event.key.keysym.mod & KMOD_SHIFT) &&
                 event.key.keysym.sym == SDLK_h) {
                 sceneHistory.record(scene);
                 scene.invertObjectVisibility();
                 std::cout << "Inverted visibility of all non-floor objects.\n";
-                editorUI.draw();
+                
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 event.key.keysym.sym == SDLK_HOME) {
                 sceneHistory.record(scene);
                 std::cout << (scene.groundSelected()
                     ? "Selected object placed on the ground.\n" : "Select a non-floor object first.\n");
-                editorUI.draw();
+                
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 (event.key.keysym.mod & KMOD_CTRL) && (event.key.keysym.mod & KMOD_SHIFT) &&
                 (event.key.keysym.sym == SDLK_x || event.key.keysym.sym == SDLK_y ||
@@ -677,7 +664,7 @@ int main() {
                 else changed = scene.alignSelectedToOriginZ();
                 std::cout << (changed ? "Selected object aligned to world origin axis.\n"
                                       : "Select a non-floor object first.\n");
-                editorUI.draw();
+                
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 (event.key.keysym.mod & KMOD_CTRL) && (event.key.keysym.mod & KMOD_SHIFT) &&
                 (event.key.keysym.sym == SDLK_r || event.key.keysym.sym == SDLK_s)) {
@@ -687,7 +674,7 @@ int main() {
                 std::cout << (changed ? (event.key.keysym.sym == SDLK_r
                     ? "Selected rotation reset.\n" : "Selected scale reset.\n")
                     : "Select a non-floor object first.\n");
-                editorUI.draw();
+                
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 (event.key.keysym.mod & KMOD_CTRL) && (event.key.keysym.mod & KMOD_SHIFT) &&
                 (event.key.keysym.sym == SDLK_m || event.key.keysym.sym == SDLK_n)) {
@@ -697,14 +684,14 @@ int main() {
                 std::cout << (changed ? (event.key.keysym.sym == SDLK_m
                     ? "Selected object mirrored across world X.\n" : "Selected object mirrored across world Z.\n")
                     : "Select a non-floor object first.\n");
-                editorUI.draw();
+                
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 (event.key.keysym.mod & KMOD_CTRL) && (event.key.keysym.mod & KMOD_SHIFT) &&
                 event.key.keysym.sym == SDLK_t) {
                 sceneHistory.record(scene);
                 std::cout << (scene.rotateSelectedQuarterTurn()
                     ? "Selected object rotated 90 degrees around Y.\n" : "Select a non-floor object first.\n");
-                editorUI.draw();
+                
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 (event.key.keysym.mod & KMOD_CTRL) && (event.key.keysym.mod & KMOD_SHIFT) &&
                 event.key.keysym.sym == SDLK_d) {
@@ -712,7 +699,7 @@ int main() {
                 const size_t created = scene.createSelectedArray(4, {1.5f, 0.0f, 0.0f});
                 std::cout << (created > 0 ? "Created " + std::to_string(created) +
                     " copies in a linear X-axis array.\n" : "Could not create array; select an object and check the object limit.\n");
-                editorUI.draw();
+                
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 (event.key.keysym.mod & KMOD_CTRL) && (event.key.keysym.mod & KMOD_ALT) &&
                 event.key.keysym.sym == SDLK_g) {
@@ -720,7 +707,7 @@ int main() {
                 const size_t created = scene.createSelectedGrid(3, 3, 1.5f);
                 std::cout << (created > 0 ? "Created 3x3 object grid (" + std::to_string(created) +
                     " copies).\n" : "Could not create grid; select an object and check the object limit.\n");
-                editorUI.draw();
+                
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 (event.key.keysym.mod & KMOD_CTRL) && (event.key.keysym.mod & KMOD_ALT) &&
                 event.key.keysym.sym == SDLK_v) {
@@ -728,7 +715,7 @@ int main() {
                 const size_t created = scene.createSelectedVerticalStack(5, 1.25f);
                 std::cout << (created > 0 ? "Created vertical stack (" + std::to_string(created) +
                     " copies).\n" : "Could not create stack; select an object and check the object limit.\n");
-                editorUI.draw();
+                
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 (event.key.keysym.mod & KMOD_CTRL) && (event.key.keysym.mod & KMOD_ALT) &&
                 event.key.keysym.sym == SDLK_r) {
@@ -736,7 +723,7 @@ int main() {
                 const size_t created = scene.createSelectedRadialArray(8, 3.0f);
                 std::cout << (created > 0 ? "Created radial array (" + std::to_string(created) +
                     " copies).\n" : "Could not create radial array; select an object and check the object limit.\n");
-                editorUI.draw();
+                
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 (event.key.keysym.mod & KMOD_CTRL) && (event.key.keysym.mod & KMOD_ALT) &&
                 event.key.keysym.sym == SDLK_f) {
@@ -744,7 +731,7 @@ int main() {
                 std::cout << (scene.stopSelectedMotion()
                     ? "Stopped selected object rotation and physics motion.\n"
                     : "Select a non-floor object first.\n");
-                editorUI.draw();
+                
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 event.key.keysym.sym == SDLK_F1 && (event.key.keysym.mod & KMOD_CTRL)) {
                 const auto issues = SceneDiagnostics::validateScene(scene);
@@ -839,7 +826,7 @@ int main() {
                 std::cout << (scene.isSimulationPaused()
                     ? "Simulation paused. Press F12 to advance one frame.\n"
                     : "Simulation resumed.\n");
-                editorUI.draw();
+                
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 event.key.keysym.sym == SDLK_F12) {
                 if (scene.isSimulationPaused()) {
@@ -1010,8 +997,30 @@ int main() {
         }
         if (!running) break;
 
-        // Ignore viewport movement keys while the editor or another window has focus.
-        if (SDL_GetKeyboardFocus() == windowManager.getWindow()) {
+        const double instantaneousFps = deltaSeconds > 0.0001f
+            ? 1.0 / static_cast<double>(deltaSeconds) : 0.0;
+        editorUI.setPerformanceStats(currentFrameWorkMs,
+            gpuProfiler.getLastMilliseconds(),
+            gpuProfiler.isEnabled() && gpuProfiler.hasResult(),
+            instantaneousFps, previousDrawCalls, previousTriangles, previousCulledObjects);
+        editorUI.beginFrame(deltaSeconds);
+
+        const Uint32 viewportId = SDL_GetWindowID(windowManager.getWindow());
+        auto enqueueEditorShortcut = [&](SDL_Keycode key) {
+            SDL_Event shortcut{};
+            shortcut.type = SDL_KEYDOWN;
+            shortcut.key.windowID = viewportId;
+            shortcut.key.repeat = 0;
+            shortcut.key.keysym.sym = key;
+            SDL_PushEvent(&shortcut);
+        };
+        if (editorUI.consumeImportRequest()) enqueueEditorShortcut(SDLK_F6);
+        if (editorUI.consumeImportAllRequest()) enqueueEditorShortcut(SDLK_F7);
+        if (editorUI.consumeLoadRequest()) enqueueEditorShortcut(SDLK_F9);
+
+        // Viewport navigation is active only when its docked scene tab has focus.
+        if (SDL_GetKeyboardFocus() == windowManager.getWindow() &&
+            (editorUI.isViewportFocused() || !editorUI.isVisible() || mouseCaptured)) {
             const Uint8* keys = SDL_GetKeyboardState(nullptr);
             Vec3 movement{0.0f, 0.0f, 0.0f};
             const Vec3 forward = camera.forward();
@@ -1196,6 +1205,8 @@ int main() {
             ++renderedDrawCalls;
             renderedTriangles += static_cast<size_t>(indexCount / 3);
         }
+        // Docked panels and tabs are drawn into the primary Vulkan swapchain image.
+        editorUI.render(commandBuffer);
         vkCmdEndRenderPass(commandBuffer);
         gpuProfiler.end(commandBuffer, currentFrame);
 
@@ -1249,6 +1260,9 @@ int main() {
             break;
         }
         currentFrame = (currentFrame + 1) % MAX_FRAMES_IN_FLIGHT;
+        previousDrawCalls = renderedDrawCalls;
+        previousTriangles = renderedTriangles;
+        previousCulledObjects = frustumCulledObjects;
 
         // Update diagnostics at a low frequency to avoid title-bar work every frame.
         currentFrameWorkMs = std::chrono::duration<double, std::milli>(
@@ -1299,7 +1313,7 @@ int main() {
             titleUpdateTime = titleNow;
             titleFrameCount = 0;
         }
-        editorUI.draw();
+        
 
         // Keep the prototype renderer near 60 FPS instead of burning GPU
         // time producing frames faster than needed. Remove/configure this
@@ -1312,6 +1326,7 @@ int main() {
 
     if (mouseCaptured) SDL_SetRelativeMouseMode(SDL_FALSE);
     vkDeviceWaitIdle(device.getDevice());
+    editorUI.shutdown();
     gpuProfiler.shutdown();
     for (VkFence fence : inFlightFences)
         if (fence != VK_NULL_HANDLE) vkDestroyFence(device.getDevice(), fence, nullptr);
@@ -1326,7 +1341,6 @@ int main() {
     commandBufferPool.shutdown();
     swapchainManager.shutdown();
     device.shutdown();
-    editorUI.shutdown();
     windowManager.shutdown();
 
     std::cout << "Orion shutdown complete.\n";
