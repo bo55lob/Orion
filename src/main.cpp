@@ -208,7 +208,8 @@ int main() {
             return false;
         }
 
-        // The previous swapchain is retired before its dependent views/framebuffers are destroyed.
+        // Destroy the pipeline before its render pass and framebuffers.
+        pipelineManager.destroyRenderPipeline();
         swapchainManager.shutdown();
         if (!swapchainManager.initialize(device.getDevice(), device.getPhysicalDevice(),
                 device.getSurface(), windowManager.getWindow(),
