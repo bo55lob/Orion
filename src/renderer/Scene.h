@@ -336,6 +336,84 @@ public:
         return copies;
     }
 
+    // Create a rectangular grid from the selected object. Copies are independent scene objects.
+    size_t createSelectedGrid(size_t rows, size_t columns, float spacing) {
+        if (selectedIndex == 0 || selectedIndex >= objects.size() ||
+            rows == 0 || columns == 0 || rows * columns > 256 ||
+            objects.size() + rows * columns - 1 > 10000) return 0;
+        const SceneObject source = objects[selectedIndex];
+        const size_t total = rows * columns;
+        for (size_t i = 0; i < total; ++i) {
+            if (i == 0) continue;
+            SceneObject copy = source;
+            const size_t row = i / columns;
+            const size_t column = i % columns;
+            copy.transform.position.x += static_cast<float>(column) * spacing;
+            copy.transform.position.z += static_cast<float>(row) * spacing;
+            const std::string suffix = " GRID " + std::to_string(i + 1);
+            if (copy.name.size() + suffix.size() > 32)
+                copy.name.resize(32 - suffix.size());
+            copy.name += suffix;
+            copy.velocity = {0.0f, 0.0f, 0.0f};
+            copy.physicsEnabled = false;
+            objects.push_back(std::move(copy));
+        }
+        selectedIndex = objects.size() - 1;
+        return total - 1;
+    }
+
+    size_t createSelectedVerticalStack(size_t copies, float spacing) {
+        if (selectedIndex == 0 || selectedIndex >= objects.size() ||
+            copies == 0 || copies > 256 || objects.size() + copies > 10000) return 0;
+        const SceneObject source = objects[selectedIndex];
+        for (size_t i = 1; i <= copies; ++i) {
+            SceneObject copy = source;
+            copy.transform.position.y += spacing * static_cast<float>(i);
+            const std::string suffix = " LEVEL " + std::to_string(i + 1);
+            if (copy.name.size() + suffix.size() > 32)
+                copy.name.resize(32 - suffix.size());
+            copy.name += suffix;
+            copy.velocity = {0.0f, 0.0f, 0.0f};
+            copy.physicsEnabled = false;
+            objects.push_back(std::move(copy));
+        }
+        selectedIndex = objects.size() - 1;
+        return copies;
+    }
+
+    size_t createSelectedRadialArray(size_t copies, float radius) {
+        if (selectedIndex == 0 || selectedIndex >= objects.size() ||
+            copies < 2 || copies > 256 || objects.size() + copies > 10000 ||
+            !std::isfinite(radius) || radius <= 0.0f) return 0;
+        const SceneObject source = objects[selectedIndex];
+        constexpr float twoPi = 6.2831853071795864769f;
+        for (size_t i = 0; i < copies; ++i) {
+            const float angle = twoPi * static_cast<float>(i) / static_cast<float>(copies);
+            SceneObject copy = source;
+            copy.transform.position.x += std::cos(angle) * radius;
+            copy.transform.position.z += std::sin(angle) * radius;
+            copy.transform.rotation.y += angle;
+            const std::string suffix = " RADIAL " + std::to_string(i + 1);
+            if (copy.name.size() + suffix.size() > 32)
+                copy.name.resize(32 - suffix.size());
+            copy.name += suffix;
+            copy.velocity = {0.0f, 0.0f, 0.0f};
+            copy.physicsEnabled = false;
+            objects.push_back(std::move(copy));
+        }
+        selectedIndex = objects.size() - 1;
+        return copies;
+    }
+
+    bool stopSelectedMotion() {
+        if (selectedIndex == 0 || selectedIndex >= objects.size()) return false;
+        SceneObject& object = objects[selectedIndex];
+        object.rotationSpeed = {0.0f, 0.0f, 0.0f};
+        object.velocity = {0.0f, 0.0f, 0.0f};
+        object.physicsEnabled = false;
+        return true;
+    }
+
     bool toggleSelectedPhysics() {
         if (selectedIndex == 0 || selectedIndex >= objects.size()) return false;
         SceneObject& object = objects[selectedIndex];
