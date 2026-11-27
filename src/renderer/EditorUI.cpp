@@ -1020,15 +1020,29 @@ void EditorUI::drawConsole() {
             for (const std::string& line : consoleLines) output << line << '\n';
             ImGui::SetClipboardText(output.str().c_str());
         }
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(220.0f);
+        ImGui::InputTextWithHint("##ConsoleFilter", "Filter console...", consoleFilter.data(), consoleFilter.size());
         ImGui::Separator();
         ImGui::BeginChild("##ConsoleOutput", ImVec2(0.0f, 0.0f),
             ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar);
-        if (consoleLines.empty()) ImGui::TextDisabled("Console is empty.");
+        size_t visibleLines = 0;
         for (const std::string& line : consoleLines) {
-            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.65f, 0.76f, 0.84f, 1.0f));
+            if (consoleFilter[0] != '\0' &&
+                line.find(consoleFilter.data()) == std::string::npos) continue;
+            ++visibleLines;
+            const bool isError = line.find("ERROR") != std::string::npos ||
+                line.find("FAILED") != std::string::npos;
+            const bool isWarning = line.find("WARNING") != std::string::npos;
+            const ImVec4 color = isError ? ImVec4(1.0f, 0.38f, 0.34f, 1.0f) :
+                (isWarning ? ImVec4(1.0f, 0.76f, 0.30f, 1.0f) :
+                ImVec4(0.65f, 0.76f, 0.84f, 1.0f));
+            ImGui::PushStyleColor(ImGuiCol_Text, color);
             ImGui::TextUnformatted(line.c_str());
             ImGui::PopStyleColor();
         }
+        if (consoleLines.empty()) ImGui::TextDisabled("Console is empty.");
+        else if (visibleLines == 0) ImGui::TextDisabled("No console entries match the filter.");
         if (autoScrollConsole && ImGui::GetScrollY() >= ImGui::GetScrollMaxY())
             ImGui::SetScrollHereY(1.0f);
         ImGui::EndChild();
