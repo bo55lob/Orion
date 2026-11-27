@@ -350,7 +350,14 @@ public:
         *this = Scene{};
     }
 
+    bool isSimulationPaused() const { return simulationPaused; }
+    void setSimulationPaused(bool paused) { simulationPaused = paused; }
+    void toggleSimulationPaused() { simulationPaused = !simulationPaused; }
+    void requestSimulationStep() { singleStepRequested = true; }
+
     void update(float deltaSeconds) {
+        if (simulationPaused && !singleStepRequested) return;
+        singleStepRequested = false;
         const float dt = std::clamp(deltaSeconds, 0.0f, 0.05f);
         if (animationEnabled) {
             for (SceneObject& object : objects) {
@@ -452,4 +459,6 @@ private:
     std::vector<SceneObject> objects;
     size_t selectedIndex = 1;
     bool animationEnabled = true;
+    bool simulationPaused = false;
+    bool singleStepRequested = false;
 };
