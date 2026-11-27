@@ -55,6 +55,8 @@ add_custom_target(OrionShaders DEPENDS ${ORION_SHADER_BINARIES})
 
 add_executable(Orion
     src/main.cpp
+    src/renderer/EditorUI.cpp
+    src/third_party/imgui_impl_sdl2.cpp
     src/window/WindowManager.cpp
     src/vulkan/VulkanDevice.cpp
     src/vulkan/SwapchainManager.cpp
