@@ -192,13 +192,12 @@ int main() {
         return 1;
     }
 
-    namespace fs = std::filesystem;
     const std::string vertexShaderPath = shaderDirectory + "/triangle.vert.spv";
     const std::string fragmentShaderPath = shaderDirectory + "/triangle.frag.spv";
     std::error_code vertexTimeError, fragmentTimeError;
-    auto loadedVertexShaderTime = fs::last_write_time(vertexShaderPath, vertexTimeError);
+    auto loadedVertexShaderTime = std::filesystem::last_write_time(vertexShaderPath, vertexTimeError);
     auto loadedFragmentShaderTime = fs::last_write_time(fragmentShaderPath, fragmentTimeError);
-    if (vertexTimeError) loadedVertexShaderTime = fs::file_time_type::min();
+    if (vertexTimeError) loadedVertexShaderTime = std::filesystem::file_time_type::min();
     if (fragmentTimeError) loadedFragmentShaderTime = fs::file_time_type::min();
     auto pendingVertexShaderTime = loadedVertexShaderTime;
     auto pendingFragmentShaderTime = loadedFragmentShaderTime;
