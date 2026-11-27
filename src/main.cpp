@@ -213,7 +213,8 @@ int main() {
     Uint64 titleUpdateTime = previousFrameTime;
     uint32_t titleFrameCount = 0;
 
-    std::cout << "Controls: WASD move, right mouse look, wheel FOV, 1/2/3 spawn, Backspace delete last, Delete remove selected, Ctrl+D duplicate selected, Tab select object, arrows move X/Z, PageUp/PageDown move Y, Q/E rotate Y, keypad 4/6 rotate X, keypad 8/2 rotate Z, I/K scale Y, J/L scale X, U/O scale Z, +/- uniform scale, F5 save, F9 load, F1 reset scene, Ctrl+Z undo, Ctrl+Y redo, F2 report, F3 export CSV, F4 diagnostics, F10 show/hide editor, T reset selected transform, G toggle selected spin, P pause, Shift sprint, R reset camera, Escape releases mouse or exits.\n";
+    std::cout << "Use the clickable Orion Editor window for scene creation, selection, transforms, history, and save/load.\n"
+              << "F10 shows/hides the editor. Viewport navigation: WASD, right mouse to look, wheel to change FOV, Shift to sprint, R to reset camera, Escape to release mouse or exit.\n";
 
     auto recreateSwapchain = [&]() -> bool {
         int width = 0;
