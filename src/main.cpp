@@ -205,7 +205,7 @@ int main() {
     Uint64 titleUpdateTime = previousFrameTime;
     uint32_t titleFrameCount = 0;
 
-    std::cout << "Controls: WASD move, right mouse look, wheel FOV, 1/2/3 spawn, Backspace delete last, Delete remove selected, Ctrl+D duplicate selected, Tab select object, arrows move selected, PageUp/PageDown move vertically, Q/E rotate, +/- scale, F5 save scene, F9 load scene, F1 reset scene, Ctrl+Z undo, Ctrl+Y redo, F2 scene report, F3 export CSV, F4 write diagnostics, T reset selected transform, G toggle selected spin, P pause, Shift sprint, R reset camera, Escape releases mouse or exits.\n";
+    std::cout << "Controls: WASD move, right mouse look, wheel FOV, 1/2/3 spawn, Backspace delete last, Delete remove selected, Ctrl+D duplicate selected, Tab select object, arrows move X/Z, PageUp/PageDown move Y, Q/E rotate Y, keypad 4/6 rotate X, keypad 8/2 rotate Z, I/K scale Y, J/L scale X, U/O scale Z, +/- uniform scale, F5 save, F9 load, F1 reset scene, Ctrl+Z undo, Ctrl+Y redo, F2 report, F3 export CSV, F4 diagnostics, T reset selected transform, G toggle selected spin, P pause, Shift sprint, R reset camera, Escape releases mouse or exits.\n";
 
     auto recreateSwapchain = [&]() -> bool {
         int width = 0;
@@ -400,6 +400,11 @@ int main() {
                  event.key.keysym.sym == SDLK_UP || event.key.keysym.sym == SDLK_DOWN ||
                  event.key.keysym.sym == SDLK_PAGEUP || event.key.keysym.sym == SDLK_PAGEDOWN ||
                  event.key.keysym.sym == SDLK_q || event.key.keysym.sym == SDLK_e ||
+                 event.key.keysym.sym == SDLK_KP_4 || event.key.keysym.sym == SDLK_KP_6 ||
+                 event.key.keysym.sym == SDLK_KP_8 || event.key.keysym.sym == SDLK_KP_2 ||
+                 event.key.keysym.sym == SDLK_i || event.key.keysym.sym == SDLK_k ||
+                 event.key.keysym.sym == SDLK_j || event.key.keysym.sym == SDLK_l ||
+                 event.key.keysym.sym == SDLK_u || event.key.keysym.sym == SDLK_o ||
                  event.key.keysym.sym == SDLK_EQUALS || event.key.keysym.sym == SDLK_PLUS ||
                  event.key.keysym.sym == SDLK_MINUS)) {
                 sceneHistory.record(scene);
@@ -413,6 +418,16 @@ int main() {
                 case SDLK_PAGEDOWN: scene.moveSelected({0.0f, -step, 0.0f}); break;
                 case SDLK_q: scene.rotateSelected(-0.12f); break;
                 case SDLK_e: scene.rotateSelected(0.12f); break;
+                case SDLK_KP_4: scene.rotateSelectedAxis({-0.12f, 0.0f, 0.0f}); break;
+                case SDLK_KP_6: scene.rotateSelectedAxis({0.12f, 0.0f, 0.0f}); break;
+                case SDLK_KP_8: scene.rotateSelectedAxis({0.0f, 0.0f, -0.12f}); break;
+                case SDLK_KP_2: scene.rotateSelectedAxis({0.0f, 0.0f, 0.12f}); break;
+                case SDLK_i: scene.scaleSelectedAxes({0.0f, 0.08f, 0.0f}); break;
+                case SDLK_k: scene.scaleSelectedAxes({0.0f, -0.08f, 0.0f}); break;
+                case SDLK_j: scene.scaleSelectedAxes({0.08f, 0.0f, 0.0f}); break;
+                case SDLK_l: scene.scaleSelectedAxes({-0.08f, 0.0f, 0.0f}); break;
+                case SDLK_u: scene.scaleSelectedAxes({0.0f, 0.0f, 0.08f}); break;
+                case SDLK_o: scene.scaleSelectedAxes({0.0f, 0.0f, -0.08f}); break;
                 case SDLK_EQUALS:
                 case SDLK_PLUS: scene.scaleSelected(0.08f); break;
                 case SDLK_MINUS: scene.scaleSelected(-0.08f); break;
