@@ -178,6 +178,7 @@ public:
         addButton(width, y, "TOGGLE SPIN", Action::ToggleSpin);
         addButton(width, y, "NEXT MATERIAL", Action::NextMaterial);
         y += 36;
+        addButton(width, y, "FOCUS SELECTED", Action::FocusSelected);
         addButton(width, y, "FRAME SCENE", Action::FrameScene);
         addButton(width, y, "RESET CAMERA", Action::ResetCamera);
         y += 36;
