@@ -3,10 +3,13 @@
 #include <cstdint>
 #include <vulkan/vulkan.h>
 
+struct SDL_Window;
+
 class VulkanDevice {
 public:
-    bool initialize();
+    bool initialize(SDL_Window* window);
     VkInstance getInstance() const;
+    VkSurfaceKHR getSurface() const;
     VkPhysicalDevice getPhysicalDevice() const;
     VkDevice getDevice() const;
     VkQueue getGraphicsQueue() const;
@@ -15,6 +18,7 @@ public:
 
 private:
     VkInstance instance = VK_NULL_HANDLE;
+    VkSurfaceKHR surface = VK_NULL_HANDLE;
     VkPhysicalDevice physicalDevice = VK_NULL_HANDLE;
     VkDevice device = VK_NULL_HANDLE;
     VkQueue graphicsQueue = VK_NULL_HANDLE;
