@@ -201,7 +201,14 @@ public:
             const bool selected = i == scene.getSelectedIndex();
             if (selected) fill(18, listY - 2, width - 36, 18, 48, 89, 126);
             const std::string name = objects[i].name;
-            const std::string hierarchyPrefix = objects[i].parentIndex >= 0 ? "  > " : "  ";
+            std::size_t hierarchyDepth = 0;
+            int parent = objects[i].parentIndex;
+            while (parent >= 0 && static_cast<size_t>(parent) < objects.size() &&
+                ++hierarchyDepth <= 256) {
+                parent = objects[static_cast<size_t>(parent)].parentIndex;
+            }
+            const std::string hierarchyPrefix = std::string(std::min<size_t>(hierarchyDepth, 4) * 2, ' ') +
+                (hierarchyDepth > 0 ? "> " : "");
             const std::string visibility = scene.isVisibleInHierarchy(i) ? "" : " HIDDEN";
             text(24, listY, (selected ? "> " : "  ") + hierarchyPrefix + name +
                 " #" + std::to_string(i) + visibility,
