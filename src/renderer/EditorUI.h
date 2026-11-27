@@ -74,6 +74,10 @@ public:
             eventWindow = event.motion.windowID;
         else if (event.type == SDL_WINDOWEVENT)
             eventWindow = event.window.windowID;
+        else if (event.type == SDL_KEYDOWN || event.type == SDL_KEYUP)
+            eventWindow = event.key.windowID;
+        else if (event.type == SDL_TEXTINPUT)
+            eventWindow = event.text.windowID;
         if (eventWindow != windowId) return false;
 
         if (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_CLOSE) {
@@ -81,6 +85,32 @@ public:
             return true;
         }
         if (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_EXPOSED) {
+            draw();
+            return true;
+        }
+        if (renaming && event.type == SDL_TEXTINPUT) {
+            for (const unsigned char ch : std::string(event.text.text)) {
+                if (renameBuffer.size() >= 32) break;
+                if ((ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') ||
+                    (ch >= '0' && ch <= '9') || ch == ' ' || ch == '-')
+                    renameBuffer.push_back(static_cast<char>(ch >= 'a' && ch <= 'z' ? ch - 'a' + 'A' : ch));
+            }
+            draw();
+            return true;
+        }
+        if (renaming && event.type == SDL_KEYDOWN) {
+            if (event.key.keysym.sym == SDLK_RETURN || event.key.keysym.sym == SDLK_KP_ENTER) {
+                history.record(scene);
+                setStatus(scene.renameSelected(renameBuffer) ? "OBJECT RENAMED" : "NAME CANNOT BE EMPTY");
+                renaming = false;
+                SDL_StopTextInput();
+            } else if (event.key.keysym.sym == SDLK_ESCAPE) {
+                renaming = false;
+                SDL_StopTextInput();
+                setStatus("RENAME CANCELLED");
+            } else if (event.key.keysym.sym == SDLK_BACKSPACE && !renameBuffer.empty()) {
+                renameBuffer.pop_back();
+            }
             draw();
             return true;
         }
@@ -140,7 +170,7 @@ public:
         for (size_t i = first; i < objects.size(); ++i) {
             const bool selected = i == scene.getSelectedIndex();
             if (selected) fill(18, listY - 2, width - 36, 18, 48, 89, 126);
-            const std::string name = meshName(objects[i].mesh);
+            const std::string name = objects[i].name;
             const std::string visibility = objects[i].visible ? "" : " HIDDEN";
             text(24, listY, (selected ? "> " : "  ") + name + " #" + std::to_string(i) + visibility,
                 1, selected ? 255 : 195, selected ? 255 : 205, selected ? 255 : 220);
@@ -156,15 +186,21 @@ public:
                     << value.x << "," << value.y << "," << value.z;
                 return out.str();
             };
-            text(22, 143, "POS " + compactVec(inspected->transform.position),
+            text(22, 143, (renaming ? "NAME " + renameBuffer + "_" : "NAME " + inspected->name),\n                1, 171, 205, 222);\n            text(22, 154, "POS " + compactVec(inspected->transform.position),
                 1, 171, 205, 222);
-            text(22, 154, "ROT " + compactVec(inspected->transform.rotation) +
+            text(22, 165, "ROT " + compactVec(inspected->transform.rotation) +
                 "  SCL " + compactVec(inspected->transform.scale),
                 1, 171, 205, 222);
         }
 
-        buttons.clear();
-        int y = 180;
+        if (renaming) {
+            fill(16, 174, width - 32, 16, 48, 89, 126);
+            text(22, 178, "TYPE NAME - ENTER SAVE / ESC CANCEL", 1, 255, 255, 255);
+        } else {
+            fill(16, 174, width - 32, 16, 36, 45, 58);
+            text(22, 178, "CLICK RENAME BELOW TO NAME OBJECT", 1, 171, 205, 222);
+        }
+        buttons.clear();\n        addButton(width, 161, "RENAME SELECTED", Action::RenameSelected);\n        int y = 200;
         section(width, y, "CREATE");
         y += 23;
         addButton(width, y, "ADD CUBE", Action::SpawnCube);
@@ -246,7 +282,7 @@ public:
 
 private:
     enum class Action {
-        SpawnCube, SpawnSphere, SpawnCylinder, Duplicate,
+        SpawnCube, SpawnSphere, SpawnCylinder, Duplicate, RenameSelected,
         SelectPrevious, SelectNext, DeleteSelected, ResetTransform, FocusSelected,
         MoveLeft, MoveRight, MoveForward, MoveBack, RotateLeft, RotateRight, RotateX, RotateZ, ToggleSpin, FrameScene, ResetCamera,
         TogglePhysics, DropObject, LaunchObject, ResetPhysics, ToggleVisibility, ShowAllObjects,
@@ -265,7 +301,7 @@ private:
     int mouseX = -1, mouseY = -1;
     std::string status = "READY";
     std::vector<Button> buttons;
-    int stepMode = 1; // 0=fine, 1=normal, 2=large
+    int stepMode = 1; // 0=fine, 1=normal, 2=large\n    bool renaming = false;\n    std::string renameBuffer;
 
     static std::string meshName(MeshType mesh) {
         switch (mesh) {
@@ -385,6 +421,17 @@ private:
             history.record(scene);
             scene.addObject(mesh, position);
             setStatus("OBJECT CREATED");
+            break;
+        }
+        case Action::RenameSelected: {
+            if (scene.getSelectedIndex() == 0 || !scene.getSelectedObject()) {
+                setStatus("SELECT AN OBJECT FIRST");
+            } else {
+                renameBuffer = scene.getSelectedObject()->name;
+                renaming = true;
+                SDL_StartTextInput();
+                setStatus("TYPE A NAME AND PRESS ENTER");
+            }
             break;
         }
         case Action::Duplicate:
