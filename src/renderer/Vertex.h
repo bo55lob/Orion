@@ -1,7 +1,7 @@
 #pragma once
 
-// Vertex format shared by CPU-side mesh data and the Vulkan pipeline.
+// Interleaved vertex data shared by CPU mesh data and the Vulkan pipeline.
 struct Vertex {
-    float position[2];
+    float position[3];
     float color[3];
 };
