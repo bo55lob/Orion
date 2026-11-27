@@ -15,6 +15,16 @@
 
 class EditorUI {
 public:
+    struct ViewportRect {
+        float x = 0.0f;
+        float y = 0.0f;
+        float width = 0.0f;
+        float height = 0.0f;
+        float framebufferScaleX = 1.0f;
+        float framebufferScaleY = 1.0f;
+        bool valid = false;
+    };
+
     EditorUI(Scene& scene, SceneHistory& history, Camera& camera);
     ~EditorUI();
 
@@ -40,6 +50,7 @@ public:
     bool isAvailable() const { return contextCreated && sdlBackendReady && vulkanBackendReady; }
     bool isViewportFocused() const { return viewportFocused; }
     bool isViewportHovered() const { return viewportHovered; }
+    ViewportRect getViewportRect() const { return viewportRect; }
 
     bool consumeImportRequest();
     bool consumeImportAllRequest();
@@ -82,10 +93,7 @@ private:
     bool autoScrollConsole = true;
     bool resetLayoutRequested = false;
 
-    float viewportMinX = 0.0f;
-    float viewportMinY = 0.0f;
-    float viewportMaxX = 0.0f;
-    float viewportMaxY = 0.0f;
+    ViewportRect viewportRect;
     float deltaSeconds = 0.0f;
 
     std::array<char, 64> nameBuffer{};
