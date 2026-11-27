@@ -10,6 +10,7 @@
 #include "vulkan/CommandBufferPool.h"
 #include "vulkan/RenderPipelineManager.h"
 #include "vulkan/ResourceManager.h"
+#include "vulkan/BufferManager.h"
 #include "window/WindowManager.h"
 
 namespace {
@@ -70,8 +71,24 @@ int main() {
         return 1;
     }
 
+    BufferManager bufferManager;
     ResourceManager resourceManager;
     if (!resourceManager.initialize(device.getDevice())) {
+        bufferManager.shutdown();
+        resourceManager.shutdown();
+        pipelineManager.shutdown();
+        commandBufferPool.shutdown();
+        swapchainManager.shutdown();
+        device.shutdown();
+        windowManager.shutdown();
+        return 1;
+    }
+
+    if (!bufferManager.initialize(device.getPhysicalDevice(), device.getDevice(),
+            device.getGraphicsQueue(), device.getGraphicsQueueFamilyIndex()) ||
+        !bufferManager.createTriangleBuffers()) {
+        std::cerr << "Failed to create GPU mesh buffers.\n";
+        bufferManager.shutdown();
         resourceManager.shutdown();
         pipelineManager.shutdown();
         commandBufferPool.shutdown();
@@ -323,7 +340,12 @@ int main() {
         VkRect2D scissor{};
         scissor.extent = swapchainManager.getExtent();
         vkCmdSetScissor(commandBuffer, 0, 1, &scissor);
-        vkCmdDraw(commandBuffer, 3, 1, 0, 0);
+
+        const VkBuffer vertexBuffers[] = { bufferManager.getVertexBuffer() };
+        constexpr VkDeviceSize vertexOffsets[] = { 0 };
+        vkCmdBindVertexBuffers(commandBuffer, 0, 1, vertexBuffers, vertexOffsets);
+        vkCmdBindIndexBuffer(commandBuffer, bufferManager.getIndexBuffer(), 0, VK_INDEX_TYPE_UINT32);
+        vkCmdDrawIndexed(commandBuffer, bufferManager.getIndexCount(), 1, 0, 0, 0);
         vkCmdEndRenderPass(commandBuffer);
 
         result = vkEndCommandBuffer(commandBuffer);
