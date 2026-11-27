@@ -1,0 +1,260 @@
+#pragma once
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <iomanip>
+#include <sstream>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "renderer/Scene.h"
+
+// Editor-side utilities deliberately live outside Scene: runtime scene data
+// stays lightweight while editor history and diagnostics remain optional.
+class SceneHistory {
+public:
+    explicit SceneHistory(std::size_t maximumSnapshots = 64)
+        : capacity(std::max<std::size_t>(maximumSnapshots, 2)) {}
+
+    void record(const Scene& scene) {
+        if (!undoStates.empty() && equivalent(undoStates.back(), scene)) return;
+        undoStates.push_back(scene);
+        trim(undoStates);
+        redoStates.clear();
+    }
+
+    bool undo(Scene& scene) {
+        if (undoStates.empty()) return false;
+        redoStates.push_back(scene);
+        trim(redoStates);
+        scene = undoStates.back();
+        undoStates.pop_back();
+        return true;
+    }
+
+    bool redo(Scene& scene) {
+        if (redoStates.empty()) return false;
+        undoStates.push_back(scene);
+        trim(undoStates);
+        scene = redoStates.back();
+        redoStates.pop_back();
+        return true;
+    }
+
+    void clear() {
+        undoStates.clear();
+        redoStates.clear();
+    }
+
+    std::size_t undoCount() const { return undoStates.size(); }
+    std::size_t redoCount() const { return redoStates.size(); }
+    std::size_t capacityLimit() const { return capacity; }
+
+private:
+    std::vector<Scene> undoStates;
+    std::vector<Scene> redoStates;
+    std::size_t capacity;
+
+    void trim(std::vector<Scene>& states) const {
+        if (states.size() > capacity)
+            states.erase(states.begin(), states.begin() +
+                static_cast<std::ptrdiff_t>(states.size() - capacity));
+    }
+
+    static bool close(float a, float b) {
+        return std::abs(a - b) < 0.000001f;
+    }
+
+    static bool sameVec(Vec3 a, Vec3 b) {
+        return close(a.x, b.x) && close(a.y, b.y) && close(a.z, b.z);
+    }
+
+    static bool equivalent(const Scene& a, const Scene& b) {
+        if (a.getObjectCount() != b.getObjectCount() ||
+            a.getSelectedIndex() != b.getSelectedIndex() ||
+            a.isAnimationEnabled() != b.isAnimationEnabled()) return false;
+        const auto& left = a.getObjects();
+        const auto& right = b.getObjects();
+        for (std::size_t i = 0; i < left.size(); ++i) {
+            if (left[i].mesh != right[i].mesh ||
+                !sameVec(left[i].transform.position, right[i].transform.position) ||
+                !sameVec(left[i].transform.rotation, right[i].transform.rotation) ||
+                !sameVec(left[i].transform.scale, right[i].transform.scale) ||
+                !sameVec(left[i].rotationSpeed, right[i].rotationSpeed)) return false;
+        }
+        return true;
+    }
+};
+
+namespace SceneDiagnostics {
+    struct Bounds {
+        Vec3 minimum{0.0f, 0.0f, 0.0f};
+        Vec3 maximum{0.0f, 0.0f, 0.0f};
+        bool valid = false;
+
+        Vec3 size() const {
+            return {maximum.x - minimum.x, maximum.y - minimum.y, maximum.z - minimum.z};
+        }
+
+        Vec3 center() const {
+            return {(minimum.x + maximum.x) * 0.5f,
+                    (minimum.y + maximum.y) * 0.5f,
+                    (minimum.z + maximum.z) * 0.5f};
+        }
+    };
+
+    inline const char* meshName(MeshType mesh) {
+        switch (mesh) {
+        case MeshType::Cube: return "Cube";
+        case MeshType::Floor: return "Floor";
+        case MeshType::Sphere: return "Sphere";
+        case MeshType::Cylinder: return "Cylinder";
+        default: return "Unknown";
+        }
+    }
+
+    inline bool isAnimated(const SceneObject& object) {
+        return std::abs(object.rotationSpeed.x) +
+               std::abs(object.rotationSpeed.y) +
+               std::abs(object.rotationSpeed.z) > 0.0001f;
+    }
+
+    inline bool finiteVec(Vec3 value) {
+        return std::isfinite(value.x) && std::isfinite(value.y) &&
+               std::isfinite(value.z);
+    }
+
+    inline Vec3 absVec(Vec3 value) {
+        return {std::abs(value.x), std::abs(value.y), std::abs(value.z)};
+    }
+
+    inline Vec3 estimateLocalHalfExtent(MeshType mesh) {
+        switch (mesh) {
+        case MeshType::Floor: return {12.0f, 0.02f, 12.0f};
+        case MeshType::Sphere: return {1.0f, 1.0f, 1.0f};
+        case MeshType::Cylinder: return {1.0f, 1.0f, 1.0f};
+        case MeshType::Cube: return {0.5f, 0.5f, 0.5f};
+        default: return {0.5f, 0.5f, 0.5f};
+        }
+    }
+
+    inline Bounds boundsOf(const SceneObject& object) {
+        const Vec3 half = estimateLocalHalfExtent(object.mesh);
+        const Vec3 scale = absVec(object.transform.scale);
+        const Vec3 extent{half.x * scale.x, half.y * scale.y, half.z * scale.z};
+        const Vec3 p = object.transform.position;
+        return {{p.x - extent.x, p.y - extent.y, p.z - extent.z},
+                {p.x + extent.x, p.y + extent.y, p.z + extent.z}, true};
+    }
+
+    inline Bounds sceneBounds(const Scene& scene) {
+        Bounds result;
+        for (const SceneObject& object : scene.getObjects()) {
+            const Bounds item = boundsOf(object);
+            if (!item.valid) continue;
+            if (!result.valid) {
+                result = item;
+                continue;
+            }
+            result.minimum.x = std::min(result.minimum.x, item.minimum.x);
+            result.minimum.y = std::min(result.minimum.y, item.minimum.y);
+            result.minimum.z = std::min(result.minimum.z, item.minimum.z);
+            result.maximum.x = std::max(result.maximum.x, item.maximum.x);
+            result.maximum.y = std::max(result.maximum.y, item.maximum.y);
+            result.maximum.z = std::max(result.maximum.z, item.maximum.z);
+        }
+        return result;
+    }
+
+    inline bool objectHasValidTransform(const SceneObject& object) {
+        const Transform& t = object.transform;
+        return finiteVec(t.position) && finiteVec(t.rotation) &&
+            finiteVec(t.scale) && finiteVec(object.rotationSpeed) &&
+            t.scale.x > 0.0f && t.scale.y > 0.0f && t.scale.z > 0.0f;
+    }
+
+    inline std::vector<std::string> validateScene(const Scene& scene) {
+        std::vector<std::string> issues;
+        const auto& objects = scene.getObjects();
+        if (objects.empty()) {
+            issues.emplace_back("Scene contains no objects.");
+            return issues;
+        }
+        if (objects.front().mesh != MeshType::Floor)
+            issues.emplace_back("Object zero should be the protected floor.");
+        if (scene.getObjectCount() > 10000)
+            issues.emplace_back("Scene exceeds the supported 10000 object limit.");
+        if (scene.getSelectedIndex() >= scene.getObjectCount())
+            issues.emplace_back("Selection index is outside the object list.");
+        for (std::size_t i = 0; i < objects.size(); ++i) {
+            const SceneObject& object = objects[i];
+            if (!objectHasValidTransform(object)) {
+                issues.push_back("Object #" + std::to_string(i) +
+                    " has an invalid transform or rotation speed.");
+            }
+            if (object.mesh == MeshType::Floor && i != 0)
+                issues.push_back("Floor mesh found at non-protected index #" +
+                    std::to_string(i) + ".");
+        }
+        return issues;
+    }
+
+    inline std::string vectorString(Vec3 value) {
+        std::ostringstream out;
+        out << std::fixed << std::setprecision(2)
+            << '(' << value.x << ", " << value.y << ", " << value.z << ')';
+        return out.str();
+    }
+
+    inline std::string objectReport(const SceneObject& object, std::size_t index) {
+        std::ostringstream out;
+        out << "  #" << std::setw(3) << index << "  "
+            << std::left << std::setw(9) << meshName(object.mesh) << std::right
+            << " pos=" << vectorString(object.transform.position)
+            << " rot=" << vectorString(object.transform.rotation)
+            << " scale=" << vectorString(object.transform.scale)
+            << " spin=" << (isAnimated(object) ? "on" : "off") << '\n';
+        return out.str();
+    }
+
+    inline std::string buildReport(const Scene& scene) {
+        std::ostringstream out;
+        const Bounds bounds = sceneBounds(scene);
+        std::size_t cubes = 0, spheres = 0, cylinders = 0, floors = 0, animated = 0;
+        for (const SceneObject& object : scene.getObjects()) {
+            switch (object.mesh) {
+            case MeshType::Cube: ++cubes; break;
+            case MeshType::Sphere: ++spheres; break;
+            case MeshType::Cylinder: ++cylinders; break;
+            case MeshType::Floor: ++floors; break;
+            }
+            if (isAnimated(object)) ++animated;
+        }
+
+        out << "\n========== ORION SCENE REPORT ==========\n"
+            << "Objects: " << scene.getObjectCount()
+            << " | Selected: #" << scene.getSelectedIndex() << '\n'
+            << "Animation: " << (scene.isAnimationEnabled() ? "running" : "paused") << '\n'
+            << "Mesh inventory: " << cubes << " cubes, " << spheres << " spheres, "
+            << cylinders << " cylinders, " << floors << " floors\n"
+            << "Objects with spin: " << animated << '\n';
+        if (bounds.valid) {
+            out << "Estimated world bounds: " << vectorString(bounds.minimum)
+                << " to " << vectorString(bounds.maximum) << '\n'
+                << "Approximate dimensions: " << vectorString(bounds.size()) << '\n';
+        }
+
+        out << "\n-- Object list --\n";
+        for (std::size_t i = 0; i < scene.getObjects().size(); ++i)
+            out << objectReport(scene.getObjects()[i], i);
+
+        const std::vector<std::string> issues = validateScene(scene);
+        out << "\n-- Validation --\n";
+        if (issues.empty()) out << "No scene data issues detected.\n";
+        else for (const std::string& issue : issues) out << "[!] " << issue << '\n';
+        out << "========================================\n";
+        return out.str();
+    }
+}
