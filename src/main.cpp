@@ -312,14 +312,14 @@ int main() {
                 std::cout << "Spawned "
                           << (mesh == MeshType::Cube ? "cube" :
                               (mesh == MeshType::Sphere ? "sphere" : "cylinder"))
-                          << ". Scene objects: " << scene.getObjectCount() << '\\n';
+                          << ". Scene objects: " << scene.getObjectCount() << '\n';
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 event.key.keysym.sym == SDLK_BACKSPACE) {
                 if (scene.removeLastObject())
                     std::cout << "Removed last scene object. Scene objects: "
-                              << scene.getObjectCount() << '\\n';
+                              << scene.getObjectCount() << '\n';
                 else
-                    std::cout << "The floor cannot be removed.\\n";
+                    std::cout << "The floor cannot be removed.\n";
             } else if (event.type == SDL_MOUSEWHEEL) {
                 fieldOfViewDegrees = std::clamp(
                     fieldOfViewDegrees - static_cast<float>(event.wheel.y) * 3.0f,
