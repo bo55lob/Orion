@@ -97,6 +97,7 @@ private:
     float deltaSeconds = 0.0f;
 
     std::array<char, 64> nameBuffer{};
+    std::array<char, 96> hierarchySearch{};
     std::string nameBufferOriginal;
     size_t nameBufferSelection = static_cast<size_t>(-1);
     std::string status = "READY";
