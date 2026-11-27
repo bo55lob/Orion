@@ -87,7 +87,7 @@ int main() {
     const VkShaderModule fragmentShader = pipelineManager.compileAndLoadShader(
         shaderDirectory + "/triangle.frag.spv", VK_SHADER_STAGE_FRAGMENT_BIT);
     const VkPipelineLayout pipelineLayout = pipelineManager.createPipelineLayout({});
-    const VkPipeline graphicsPipeline = pipelineManager.createRenderPipeline(
+    VkPipeline graphicsPipeline = pipelineManager.createRenderPipeline(
         pipelineLayout, vertexShader, fragmentShader, swapchainManager.getRenderPass(),
         swapchainManager.getExtent().width, swapchainManager.getExtent().height);
 
@@ -196,6 +196,14 @@ int main() {
                 device.getSurface(), windowManager.getWindow(),
                 static_cast<uint32_t>(width), static_cast<uint32_t>(height))) {
             std::cerr << "Swapchain recreation failed.\n";
+            return false;
+        }
+        // Rebuild against the new render pass and extent after a resize.
+        graphicsPipeline = pipelineManager.createRenderPipeline(
+            pipelineLayout, vertexShader, fragmentShader, swapchainManager.getRenderPass(),
+            swapchainManager.getExtent().width, swapchainManager.getExtent().height);
+        if (graphicsPipeline == VK_NULL_HANDLE) {
+            std::cerr << "Graphics pipeline recreation failed.\\n";
             return false;
         }
         imagesInFlight.assign(swapchainManager.getSwapchainImages().size(), VK_NULL_HANDLE);
