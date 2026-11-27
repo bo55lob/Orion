@@ -16,33 +16,37 @@ bool RenderPipelineManager::initialize(VkDevice logicalDevice) {
     return true;
 }
 
-VkShaderModule RenderPipelineManager::compileAndLoadShader(
+VkShaderModule RenderPipelineManager::createShaderModule(
     const std::string& shaderPath, VkShaderStageFlagBits stage) {
     if (device == VK_NULL_HANDLE) {
-        std::cerr << "Cannot load shader before initializing RenderPipelineManager.\n";
+        std::cerr << "Cannot load shader before initializing RenderPipelineManager.\\n";
+        return VK_NULL_HANDLE;
+    }
+    if (stage != VK_SHADER_STAGE_VERTEX_BIT && stage != VK_SHADER_STAGE_FRAGMENT_BIT) {
+        std::cerr << "Unsupported shader stage requested for " << shaderPath << '\\n';
         return VK_NULL_HANDLE;
     }
 
     std::ifstream shaderFile(shaderPath, std::ios::ate | std::ios::binary);
     if (!shaderFile) {
-        std::cerr << "Could not open SPIR-V shader: " << shaderPath << '\n';
+        std::cerr << "Could not open SPIR-V shader: " << shaderPath << '\\n';
         return VK_NULL_HANDLE;
     }
 
     const std::streamsize fileSize = shaderFile.tellg();
     if (fileSize < 4 || fileSize % 4 != 0) {
-        std::cerr << "Invalid SPIR-V shader size: " << shaderPath << '\n';
+        std::cerr << "Invalid SPIR-V shader size: " << shaderPath << '\\n';
         return VK_NULL_HANDLE;
     }
 
     std::vector<uint32_t> code(static_cast<size_t>(fileSize) / sizeof(uint32_t));
     shaderFile.seekg(0);
     if (!shaderFile.read(reinterpret_cast<char*>(code.data()), fileSize)) {
-        std::cerr << "Failed to read SPIR-V shader: " << shaderPath << '\n';
+        std::cerr << "Failed to read SPIR-V shader: " << shaderPath << '\\n';
         return VK_NULL_HANDLE;
     }
     if (code.front() != 0x07230203u) {
-        std::cerr << "Shader does not have the SPIR-V magic number: " << shaderPath << '\n';
+        std::cerr << "Shader does not have the SPIR-V magic number: " << shaderPath << '\\n';
         return VK_NULL_HANDLE;
     }
 
@@ -54,19 +58,36 @@ VkShaderModule RenderPipelineManager::compileAndLoadShader(
     VkShaderModule shaderModule = VK_NULL_HANDLE;
     const VkResult result = vkCreateShaderModule(device, &createInfo, nullptr, &shaderModule);
     if (result != VK_SUCCESS) {
-        std::cerr << "vkCreateShaderModule failed for " << shaderPath << ": " << result << '\n';
+        std::cerr << "vkCreateShaderModule failed for " << shaderPath << ": " << result << '\\n';
         return VK_NULL_HANDLE;
     }
-
-    VkShaderModule* ownedModule = nullptr;
-    if (stage == VK_SHADER_STAGE_VERTEX_BIT) ownedModule = &vertexShaderModule;
-    else if (stage == VK_SHADER_STAGE_FRAGMENT_BIT) ownedModule = &fragmentShaderModule;
-
-    if (ownedModule) {
-        if (*ownedModule != VK_NULL_HANDLE) vkDestroyShaderModule(device, *ownedModule, nullptr);
-        *ownedModule = shaderModule;
-    }
     return shaderModule;
+}
+
+VkShaderModule RenderPipelineManager::compileAndLoadShader(
+    const std::string& shaderPath, VkShaderStageFlagBits stage) {
+    VkShaderModule shaderModule = createShaderModule(shaderPath, stage);
+    if (shaderModule == VK_NULL_HANDLE) return VK_NULL_HANDLE;
+
+    VkShaderModule* ownedModule = stage == VK_SHADER_STAGE_VERTEX_BIT
+        ? &vertexShaderModule : &fragmentShaderModule;
+    if (*ownedModule != VK_NULL_HANDLE)
+        vkDestroyShaderModule(device, *ownedModule, nullptr);
+    *ownedModule = shaderModule;
+    return shaderModule;
+}
+
+void RenderPipelineManager::adoptShaderModules(
+    VkShaderModule vertexShader, VkShaderModule fragmentShader) {
+    if (device == VK_NULL_HANDLE || vertexShader == VK_NULL_HANDLE ||
+        fragmentShader == VK_NULL_HANDLE) return;
+
+    if (vertexShaderModule != VK_NULL_HANDLE && vertexShaderModule != vertexShader)
+        vkDestroyShaderModule(device, vertexShaderModule, nullptr);
+    if (fragmentShaderModule != VK_NULL_HANDLE && fragmentShaderModule != fragmentShader)
+        vkDestroyShaderModule(device, fragmentShaderModule, nullptr);
+    vertexShaderModule = vertexShader;
+    fragmentShaderModule = fragmentShader;
 }
 
 VkPipelineLayout RenderPipelineManager::createPipelineLayout(
