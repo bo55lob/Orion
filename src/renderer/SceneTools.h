@@ -115,6 +115,7 @@ namespace SceneDiagnostics {
         case MeshType::Floor: return "Floor";
         case MeshType::Sphere: return "Sphere";
         case MeshType::Cylinder: return "Cylinder";
+        case MeshType::Imported: return "Imported mesh";
         default: return "Unknown";
         }
     }
@@ -140,6 +141,7 @@ namespace SceneDiagnostics {
         case MeshType::Sphere: return {1.0f, 1.0f, 1.0f};
         case MeshType::Cylinder: return {1.0f, 1.0f, 1.0f};
         case MeshType::Cube: return {0.5f, 0.5f, 0.5f};
+        case MeshType::Imported: return {1.0f, 1.0f, 1.0f};
         default: return {0.5f, 0.5f, 0.5f};
         }
     }
@@ -336,6 +338,7 @@ namespace SceneDiagnostics {
             case MeshType::Sphere: ++spheres; break;
             case MeshType::Cylinder: ++cylinders; break;
             case MeshType::Floor: ++floors; break;
+            case MeshType::Imported: ++cubes; break;
             }
             if (isAnimated(object)) ++animated;
         }
