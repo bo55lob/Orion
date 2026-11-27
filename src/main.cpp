@@ -417,15 +417,17 @@ int main() {
     size_t previousTriangles = 0;
     size_t previousCulledObjects = 0;
 
-    std::cout << "Use the clickable Orion Editor window for scene creation, selection, transforms, history, and save/load.\n"
-              << "F6 imports next OBJ, F7 imports all OBJ files. F11 pauses/resumes simulation; F12 advances one frame while paused. F5 saves, F9 loads scene and restores its OBJ assets.\n"
+    std::cout << "Orion Editor is integrated into this window. Drag panel tabs to rearrange or dock them; Window menu toggles panels.\n"
+              << "Scene, Hierarchy, Inspector, Project, Console, Profiler, World Settings and Diagnostics are dockable panels.\n"
+              << "F6 imports next OBJ, F7 imports all OBJ files. F11 pauses/resumes simulation; F12 advances one frame while paused. F5 saves; F9 loads scene and restores OBJ assets.\n"
+              << "Ctrl+N creates a new scene; Ctrl+Z/Ctrl+Y undo and redo; Ctrl+D duplicates; Delete removes the selected object.\n"
               << "F8 isolates the selected object. Ctrl+Shift+H inverts object visibility. Home grounds the selected object. F1 resets the scene; Ctrl+F1 validates it.\n"
               << "Select a child, then its parent: Ctrl+P attaches the previous selection. Ctrl+Shift+P unparents the current selection.\n"
               << "Ctrl+F5 manually reloads compiled SPIR-V shaders. Rebuild shader sources while Orion runs for automatic hot reload.\n"
               << "Ctrl+Shift+X/Y/Z aligns the selected object to the matching world origin axis. Ctrl+Shift+R resets rotation; Ctrl+Shift+S resets scale.\n"
               << "Ctrl+Shift+M mirrors across world X; Ctrl+Shift+N mirrors across world Z. Ctrl+Shift+T rotates 90 degrees. Ctrl+Shift+D creates a four-copy row.\n"
               << "Ctrl+Alt+G creates a 3x3 grid; Ctrl+Alt+V creates a vertical stack; Ctrl+Alt+R creates a radial array. Ctrl+Alt+F stops selected motion.\n"
-              << "F10 shows/hides the editor. Viewport navigation: WASD, right mouse to look, wheel to change FOV, Shift to sprint, R to reset camera, Escape to release mouse or exit.\n";
+              << "F10 hides/shows the integrated editor. Scene navigation: WASD, right mouse to look, wheel to change FOV, Shift to sprint, R to reset camera, Escape to release mouse or exit.\n";
 
     auto recreateSwapchain = [&]() -> bool {
         int width = 0;
@@ -544,6 +546,13 @@ int main() {
             } else if (event.type == SDL_MOUSEBUTTONDOWN &&
                 event.button.button == SDL_BUTTON_RIGHT && !mouseCaptured) {
                 if (SDL_SetRelativeMouseMode(SDL_TRUE) == 0) mouseCaptured = true;
+            } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
+                event.key.keysym.sym == SDLK_n &&
+                (event.key.keysym.mod & KMOD_CTRL) &&
+                !(event.key.keysym.mod & (KMOD_SHIFT | KMOD_ALT))) {
+                sceneHistory.record(scene);
+                scene.reset();
+                editorUI.log("New scene created.");
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 event.key.keysym.sym == SDLK_p && (event.key.keysym.mod & KMOD_CTRL) &&
                 (event.key.keysym.mod & KMOD_SHIFT)) {
