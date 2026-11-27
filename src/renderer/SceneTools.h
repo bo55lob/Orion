@@ -216,6 +216,11 @@ namespace SceneDiagnostics {
             if (object.parentIndex >= 0 && object.physicsEnabled)
                 issues.push_back("Parented object #" + std::to_string(i) +
                     " has independent physics enabled; unparent it before enabling dynamic physics.");
+            if (object.parentIndex >= 0 &&
+                static_cast<std::size_t>(object.parentIndex) >= objects.size())
+                issues.push_back("Object #" + std::to_string(i) + " has an invalid parent index.");
+            if (object.parentIndex == static_cast<int>(i))
+                issues.push_back("Object #" + std::to_string(i) + " cannot parent itself.");
             if (object.mesh == MeshType::Imported && !object.assetPath.empty()) {
                 std::error_code assetError;
                 const bool assetExists = std::filesystem::is_regular_file(
