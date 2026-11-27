@@ -38,9 +38,15 @@ public:
         }
     }
 
-    ~EditorUI() {
+    ~EditorUI() { shutdown(); }
+
+    void shutdown() {
         if (renderer) SDL_DestroyRenderer(renderer);
         if (window) SDL_DestroyWindow(window);
+        renderer = nullptr;
+        window = nullptr;
+        windowId = 0;
+        available = false;
     }
 
     EditorUI(const EditorUI&) = delete;
