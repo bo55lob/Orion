@@ -15,6 +15,7 @@
 #include "vulkan/BufferManager.h"
 #include "renderer/Math.h"
 #include "renderer/Transform.h"
+#include "renderer/Camera.h"
 #include "window/WindowManager.h"
 
 namespace {
@@ -189,7 +190,12 @@ int main() {
 
     bool running = true;
     bool framebufferResized = false;
+    bool mouseCaptured = false;
     uint32_t currentFrame = 0;
+    Camera camera;
+    Uint64 previousFrameTime = SDL_GetTicks64();
+
+    std::cout << "Controls: WASD move, Space/Ctrl up/down, hold right mouse to look, Escape releases mouse, close window to exit.\\n";
 
     auto recreateSwapchain = [&]() -> bool {
         int width = 0;
@@ -259,6 +265,10 @@ int main() {
 
     while (running) {
         const Uint64 frameStart = SDL_GetTicks64();
+        const float deltaSeconds = std::min(
+            static_cast<float>(frameStart - previousFrameTime) / 1000.0f, 0.05f);
+        previousFrameTime = frameStart;
+
         SDL_Event event{};
         while (SDL_PollEvent(&event)) {
             if (event.type == SDL_QUIT ||
@@ -270,9 +280,40 @@ int main() {
                  event.window.event == SDL_WINDOWEVENT_RESIZED ||
                  event.window.event == SDL_WINDOWEVENT_RESTORED)) {
                 framebufferResized = true;
+            } else if (event.type == SDL_MOUSEBUTTONDOWN &&
+                event.button.button == SDL_BUTTON_RIGHT && !mouseCaptured) {
+                if (SDL_SetRelativeMouseMode(SDL_TRUE) == 0) mouseCaptured = true;
+            } else if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_ESCAPE) {
+                if (mouseCaptured) {
+                    SDL_SetRelativeMouseMode(SDL_FALSE);
+                    mouseCaptured = false;
+                } else {
+                    running = false;
+                }
+            } else if (event.type == SDL_MOUSEMOTION && mouseCaptured) {
+                camera.rotateFromMouse(event.motion.xrel, event.motion.yrel);
             }
         }
         if (!running) break;
+
+        const Uint8* keys = SDL_GetKeyboardState(nullptr);
+        Vec3 movement{0.0f, 0.0f, 0.0f};
+        const Vec3 forward = camera.forward();
+        const Vec3 right = camera.right();
+        if (keys[SDL_SCANCODE_W]) { movement.x += forward.x; movement.z += forward.z; }
+        if (keys[SDL_SCANCODE_S]) { movement.x -= forward.x; movement.z -= forward.z; }
+        if (keys[SDL_SCANCODE_D]) { movement.x += right.x; movement.z += right.z; }
+        if (keys[SDL_SCANCODE_A]) { movement.x -= right.x; movement.z -= right.z; }
+        if (keys[SDL_SCANCODE_SPACE]) movement.y += 1.0f;
+        if (keys[SDL_SCANCODE_LCTRL] || keys[SDL_SCANCODE_RCTRL]) movement.y -= 1.0f;
+        const float movementLength = std::sqrt(
+            movement.x * movement.x + movement.y * movement.y + movement.z * movement.z);
+        if (movementLength > 0.0001f) {
+            movement.x /= movementLength;
+            movement.y /= movementLength;
+            movement.z /= movementLength;
+            camera.move(movement, deltaSeconds);
+        }
 
         if (vkWaitForFences(device.getDevice(), 1, &inFlightFences[currentFrame],
                 VK_TRUE, UINT64_MAX) != VK_SUCCESS) {
@@ -361,7 +402,7 @@ int main() {
         const float elapsedSeconds = static_cast<float>(SDL_GetTicks64()) / 1000.0f;
         const float aspect = static_cast<float>(swapchainManager.getExtent().width) /
             static_cast<float>(swapchainManager.getExtent().height);
-        const Mat4 view = Mat4::lookAt({4.4f, 3.0f, 6.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f});
+        const Mat4 view = camera.viewMatrix();
         const Mat4 projection = Mat4::perspective(0.78539816339f, aspect, 0.1f, 100.0f);
         const std::array<Transform, 3> transforms{{
             {{-1.35f, 0.0f, 0.0f}, {elapsedSeconds * 0.55f, elapsedSeconds * 0.8f, 0.0f}, {0.72f, 0.72f, 0.72f}},
@@ -440,6 +481,7 @@ int main() {
         }
     }
 
+    if (mouseCaptured) SDL_SetRelativeMouseMode(SDL_FALSE);
     vkDeviceWaitIdle(device.getDevice());
     for (VkFence fence : inFlightFences)
         if (fence != VK_NULL_HANDLE) vkDestroyFence(device.getDevice(), fence, nullptr);
