@@ -710,6 +710,7 @@ int main() {
     commandBufferPool.shutdown();
     swapchainManager.shutdown();
     device.shutdown();
+    editorUI.shutdown();
     windowManager.shutdown();
 
     std::cout << "Orion shutdown complete.\n";
