@@ -15,5 +15,11 @@
         "vulkan-binding"
       ]
     }
+  ],
+  "overrides": [
+    {
+      "name": "imgui",
+      "version": "1.93.0"
+    }
   ]
 }
