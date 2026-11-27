@@ -233,7 +233,8 @@ public:
             text(22, 154, "LOCAL " + compactVec(inspected->transform.position),
                 1, 171, 205, 222);
             text(22, 165, "ROT " + compactVec(inspected->transform.rotation) +
-                "  SCL " + compactVec(inspected->transform.scale),
+                " SCL " + compactVec(inspected->transform.scale) +
+                " LAYER " + std::to_string(scene.getSelectedCollisionLayerNumber()),
                 1, 171, 205, 222);
         }
 
@@ -327,6 +328,11 @@ public:
         addButton(width, y, "TOSS OBJECT", Action::LaunchObject);
         addButton(width, y, "RESET PHYSICS", Action::ResetPhysics);
         y += 30;
+        addButton(width, y, "LAYER " + std::to_string(scene.getSelectedCollisionLayerNumber()) + " NEXT",
+            Action::CycleCollisionLayer);
+        addButton(width, y, scene.selectedCollidesWithWorld() ?
+            "LAYER 1 COLLISION ON" : "LAYER 1 COLLISION OFF", Action::ToggleWorldCollision);
+        y += 30;
         addButton(width, y, "SCALE DOWN", Action::ScaleDown);
         addButton(width, y, "SCALE UP", Action::ScaleUp);
         y += 28;
@@ -360,7 +366,7 @@ private:
         ImportNextObj, ImportAllObj, ToggleSimulation, SpawnCube, SpawnSphere, SpawnCylinder, BuildCubeStack, BuildPillarPair, BuildArchway, BuildStairs, Duplicate, RenameSelected,
         SelectPrevious, SelectNext, DeleteSelected, ResetTransform, FocusSelected,
         MoveLeft, MoveRight, MoveForward, MoveBack, RotateLeft, RotateRight, RotateX, RotateZ, ToggleSpin, FrameScene, ResetCamera, ParentPreviousToSelected, UnparentSelected, SelectParent, SelectChild, SaveView1, LoadView1, SaveView2, LoadView2,
-        TogglePhysics, DropObject, LaunchObject, ResetPhysics, ToggleVisibility, ShowAllObjects,
+        TogglePhysics, DropObject, LaunchObject, ResetPhysics, CycleCollisionLayer, ToggleWorldCollision, ToggleVisibility, ShowAllObjects,
         ScaleDown, ScaleUp, CycleStepMode, SnapSelected, Undo, Redo, Save, Load, ResetScene, ToggleAnimation
     };
 
@@ -717,6 +723,19 @@ private:
                 history.record(scene);
                 setStatus(scene.resetSelectedPhysics() ? "PHYSICS RESET" : "RESET FAILED");
             }
+            break;
+        case Action::CycleCollisionLayer:
+            history.record(scene);
+            setStatus(scene.cycleSelectedCollisionLayer()
+                ? "COLLISION LAYER " + std::to_string(scene.getSelectedCollisionLayerNumber())
+                : "SELECT AN OBJECT FIRST");
+            break;
+        case Action::ToggleWorldCollision:
+            history.record(scene);
+            setStatus(scene.getSelectedObject()
+                ? (scene.toggleSelectedWorldCollision()
+                    ? "COLLISION WITH LAYER 1 ENABLED" : "COLLISION WITH LAYER 1 DISABLED")
+                : "SELECT AN OBJECT FIRST");
             break;
         case Action::ScaleDown: history.record(scene); scene.scaleSelected(-scaleStep); setStatus("SCALED DOWN"); break;
         case Action::ScaleUp: history.record(scene); scene.scaleSelected(scaleStep); setStatus("SCALED UP"); break;
