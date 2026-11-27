@@ -387,9 +387,7 @@ private:
                 setStatus("SELECT AN OBJECT FIRST");
             } else {
                 history.record(scene);
-                SceneObject* unused = nullptr;
-                (void)unused;
-                setStatus(scene.toggleSelectedPhysics() ? "PHYSICS ENABLED" : "PHYSICS DISABLED");
+                setStatus(scene.resetSelectedPhysics() ? "PHYSICS RESET" : "RESET FAILED");
             }
             break;
         case Action::ScaleDown: history.record(scene); scene.scaleSelected(-0.08f); setStatus("SCALED DOWN"); break;
