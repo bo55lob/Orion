@@ -199,7 +199,7 @@ int main() {
     Scene scene;
     Uint64 previousFrameTime = SDL_GetTicks64();
 
-    std::cout << "Controls: WASD move, Space/Ctrl up/down, hold right mouse to look, P pause/resume animation, R reset camera, Escape releases mouse or exits.\\n";
+    std::cout << "Controls: WASD move, Space/Ctrl up/down, hold right mouse to look, P pause/resume animation, R reset camera, Escape releases mouse or exits.\n";
 
     auto recreateSwapchain = [&]() -> bool {
         int width = 0;
@@ -292,7 +292,7 @@ int main() {
                 event.key.keysym.sym == SDLK_p) {
                 scene.setAnimationEnabled(!scene.isAnimationEnabled());
                 std::cout << "Scene animation "
-                          << (scene.isAnimationEnabled() ? "resumed." : "paused.") << '\\n';
+                          << (scene.isAnimationEnabled() ? "resumed." : "paused.") << '\n';
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 event.key.keysym.sym == SDLK_r) {
                 camera = Camera{};
@@ -300,7 +300,7 @@ int main() {
                     SDL_SetRelativeMouseMode(SDL_FALSE);
                     mouseCaptured = false;
                 }
-                std::cout << "Camera position and orientation reset.\\n";
+                std::cout << "Camera position and orientation reset.\n";
             } else if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_ESCAPE) {
                 if (mouseCaptured) {
                     SDL_SetRelativeMouseMode(SDL_FALSE);
