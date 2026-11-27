@@ -175,13 +175,13 @@ public:
         return true;
     }
 
-    bool toggleSelectedWorldCollision() {
+    bool toggleSelectedLayerOneCollision() {
         if (selectedIndex == 0 || selectedIndex >= objects.size()) return false;
         objects[selectedIndex].collisionMask ^= 1u;
         return (objects[selectedIndex].collisionMask & 1u) != 0;
     }
 
-    bool selectedCollidesWithWorld() const {
+    bool selectedCollidesWithLayerOne() const {
         return selectedIndex < objects.size() &&
             (objects[selectedIndex].collisionMask & 1u) != 0;
     }
