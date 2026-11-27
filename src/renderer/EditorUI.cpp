@@ -493,6 +493,7 @@ void EditorUI::drawDockspace() {
 void EditorUI::buildDefaultDockLayout(ImGuiID dockspaceId, const ImVec2& size) {
     ImGui::DockBuilderAddNode(dockspaceId,
         ImGuiDockNodeFlags_DockSpace | ImGuiDockNodeFlags_PassthruCentralNode);
+    ImGui::DockBuilderSetNodePos(dockspaceId, ImGui::GetWindowPos());
     ImGui::DockBuilderSetNodeSize(dockspaceId, size);
 
     ImGuiID dockLeft = 0;
