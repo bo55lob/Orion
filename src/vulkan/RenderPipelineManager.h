@@ -1,12 +1,14 @@
 #pragma once
-#include <vulkan/vulkan.h>
+
+#include <cstdint>
 #include <string>
 #include <vector>
+#include <vulkan/vulkan.h>
 
 class RenderPipelineManager {
 public:
     bool initialize(VkDevice device);
-    VkShaderModule compileAndLoadShader(const std::string& shaderSource,
+    VkShaderModule compileAndLoadShader(const std::string& shaderPath,
         VkShaderStageFlagBits stage);
     VkPipelineLayout createPipelineLayout(
         const std::vector<VkDescriptorSetLayout>& descriptorSetLayouts,
@@ -19,9 +21,11 @@ public:
         uint32_t width,
         uint32_t height);
     void shutdown();
+
 private:
-    VkShaderModule vertexShaderModule;
-    VkShaderModule fragmentShaderModule;
-    VkPipelineLayout pipelineLayout;
-    VkPipeline renderPipeline;
+    VkDevice device = VK_NULL_HANDLE;
+    VkShaderModule vertexShaderModule = VK_NULL_HANDLE;
+    VkShaderModule fragmentShaderModule = VK_NULL_HANDLE;
+    VkPipelineLayout pipelineLayout = VK_NULL_HANDLE;
+    VkPipeline renderPipeline = VK_NULL_HANDLE;
 };
