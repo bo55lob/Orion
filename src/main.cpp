@@ -246,20 +246,20 @@ int main() {
         lastAttemptedVertexShaderTime = vertexTime;
         lastAttemptedFragmentShaderTime = fragmentTime;
         if (vkDeviceWaitIdle(device.getDevice()) != VK_SUCCESS) {
-            std::cerr << "Shader reload aborted: vkDeviceWaitIdle failed.\\n";
+            std::cerr << "Shader reload aborted: vkDeviceWaitIdle failed.\n";
             return false;
         }
         const VkShaderModule newVertexShader = pipelineManager.createShaderModule(
             vertexShaderPath, VK_SHADER_STAGE_VERTEX_BIT);
         if (newVertexShader == VK_NULL_HANDLE) {
-            std::cerr << "Vertex shader reload failed; the active graphics pipeline was kept.\\n";
+            std::cerr << "Vertex shader reload failed; the active graphics pipeline was kept.\n";
             return false;
         }
         const VkShaderModule newFragmentShader = pipelineManager.createShaderModule(
             fragmentShaderPath, VK_SHADER_STAGE_FRAGMENT_BIT);
         if (newFragmentShader == VK_NULL_HANDLE) {
             vkDestroyShaderModule(device.getDevice(), newVertexShader, nullptr);
-            std::cerr << "Fragment shader reload failed; the active graphics pipeline was kept.\\n";
+            std::cerr << "Fragment shader reload failed; the active graphics pipeline was kept.\n";
             return false;
         }
         const VkPipeline replacement = pipelineManager.createRenderPipeline(
@@ -269,7 +269,7 @@ int main() {
         if (replacement == VK_NULL_HANDLE) {
             vkDestroyShaderModule(device.getDevice(), newVertexShader, nullptr);
             vkDestroyShaderModule(device.getDevice(), newFragmentShader, nullptr);
-            std::cerr << "Graphics pipeline rebuild failed; the previous pipeline remains active.\\n";
+            std::cerr << "Graphics pipeline rebuild failed; the previous pipeline remains active.\n";
             return false;
         }
 
@@ -887,11 +887,11 @@ int main() {
                 } else {
                     ObjMeshData mesh = ObjLoader::load(path);
                     if (!mesh.error.empty()) {
-                        std::cout << "OBJ import failed: " << mesh.error << "\\n";
+                        std::cout << "OBJ import failed: " << mesh.error << "\n";
                     } else {
                         uint32_t assetIndex = UINT32_MAX;
                         if (!bufferManager.createImportedBuffers(mesh.vertices, mesh.indices, assetIndex)) {
-                            std::cout << "OBJ parsed, but Vulkan GPU upload failed.\\n";
+                            std::cout << "OBJ parsed, but Vulkan GPU upload failed.\n";
                         } else {
                             const Vec3 forward = camera.forward();
                             const Vec3 position{camera.position.x + forward.x * 4.0f,
@@ -903,7 +903,7 @@ int main() {
                                 std::cout << "Imported [" << assetIndex << "] " << path << " ("
                                     << mesh.vertices.size() << " vertices, "
                                     << mesh.indices.size() / 3 << " triangles). Loaded assets: "
-                                    << importedMeshPaths.size() << '\\n';
+                                    << importedMeshPaths.size() << '\n';
                             } else {
                                 std::cout << "OBJ uploaded but could not be added to the scene.\n";
                             }
