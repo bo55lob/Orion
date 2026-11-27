@@ -55,16 +55,22 @@ std::array<FrustumPlane, 6> extractFrustumPlanes(const Mat4& viewProjection) {
     }};
 }
 
-float objectBoundingRadius(const SceneObject& object, Vec3 worldScale) {
-    float baseRadius = 0.9f;
-    switch (object.mesh) {
-    case MeshType::Floor: return 0.0f; // Large ground plane is intentionally not culled.
-    case MeshType::Cube: baseRadius = 0.9f; break;
-    case MeshType::Sphere: baseRadius = 1.1f; break;
-    case MeshType::Cylinder: baseRadius = 1.1f; break;
-    case MeshType::Imported: baseRadius = 1.8f; break; // Imported meshes are normalized on load.
-    }
-    return baseRadius * std::max({std::abs(worldScale.x), std::abs(worldScale.y), std::abs(worldScale.z)});
+float objectBoundingRadius(const SceneObject& object, const Mat4& world) {
+    if (object.mesh == MeshType::Floor) return 0.0f; // The ground plane is intentionally not culled.
+
+    const float baseHalfExtent = object.mesh == MeshType::Cube ||
+        object.mesh == MeshType::Sphere || object.mesh == MeshType::Cylinder ? 0.5f : 1.0f;
+    // Transform a conservative local AABB through the complete world basis.
+    // This remains safe for parented objects with rotated, non-uniform scales.
+    const Vec3 extent{
+        baseHalfExtent * (std::abs(world.values[0]) + std::abs(world.values[4]) +
+            std::abs(world.values[8])),
+        baseHalfExtent * (std::abs(world.values[1]) + std::abs(world.values[5]) +
+            std::abs(world.values[9])),
+        baseHalfExtent * (std::abs(world.values[2]) + std::abs(world.values[6]) +
+            std::abs(world.values[10]))
+    };
+    return std::sqrt(extent.x * extent.x + extent.y * extent.y + extent.z * extent.z);
 }
 
 bool sphereInsideFrustum(const std::array<FrustumPlane, 6>& planes,
@@ -1069,10 +1075,10 @@ int main() {
             const SceneObject& object = scene.getObjects()[objectIndex];
             if (!scene.isVisibleInHierarchy(objectIndex)) continue;
             const Vec3 worldPosition = scene.worldPosition(objectIndex);
-            const Vec3 worldScale = scene.worldScale(objectIndex);
+            const Mat4 world = scene.worldMatrix(objectIndex);
             if (object.mesh != MeshType::Floor &&
                 !sphereInsideFrustum(frustumPlanes, worldPosition,
-                    objectBoundingRadius(object, worldScale))) {
+                    objectBoundingRadius(object, world))) {
                 ++frustumCulledObjects;
                 continue;
             }
