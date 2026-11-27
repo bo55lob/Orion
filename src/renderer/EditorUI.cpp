@@ -11,6 +11,7 @@
 #include <cstring>
 #include <filesystem>
 #include <iomanip>
+#include <iostream>
 #include <sstream>
 #include <system_error>
 
@@ -151,9 +152,15 @@ bool EditorUI::handleEvent(const SDL_Event& event) {
         mouseY = static_cast<float>(event.motion.y);
         isMouseEvent = true;
         break;
-    case SDL_MOUSEWHEEL:
+    case SDL_MOUSEWHEEL: {
+        int currentMouseX = 0;
+        int currentMouseY = 0;
+        SDL_GetMouseState(&currentMouseX, &currentMouseY);
+        mouseX = static_cast<float>(currentMouseX);
+        mouseY = static_cast<float>(currentMouseY);
         isMouseEvent = true;
         break;
+    }
     case SDL_KEYDOWN:
     case SDL_KEYUP:
     case SDL_TEXTINPUT:
@@ -184,6 +191,7 @@ void EditorUI::beginFrame(float frameDeltaSeconds) {
 
     ImGui_ImplVulkan_NewFrame();
     ImGui_ImplSDL2_NewFrame();
+    ImGui::GetIO().DeltaTime = deltaSeconds;
     ImGui::NewFrame();
 
     drawMainMenuBar();
@@ -1137,7 +1145,22 @@ void EditorUI::focusSelected() {
 }
 
 void EditorUI::frameScene() {
-    const SceneDiagnostics::Bounds bounds = SceneDiagnostics::sceneBounds(scene);
+    SceneDiagnostics::Bounds bounds;
+    for (size_t index = 1; index < scene.getObjects().size(); ++index) {
+        const SceneDiagnostics::Bounds objectBounds =
+            SceneDiagnostics::boundsOf(scene, index);
+        if (!objectBounds.valid) continue;
+        if (!bounds.valid) {
+            bounds = objectBounds;
+            continue;
+        }
+        bounds.minimum.x = std::min(bounds.minimum.x, objectBounds.minimum.x);
+        bounds.minimum.y = std::min(bounds.minimum.y, objectBounds.minimum.y);
+        bounds.minimum.z = std::min(bounds.minimum.z, objectBounds.minimum.z);
+        bounds.maximum.x = std::max(bounds.maximum.x, objectBounds.maximum.x);
+        bounds.maximum.y = std::max(bounds.maximum.y, objectBounds.maximum.y);
+        bounds.maximum.z = std::max(bounds.maximum.z, objectBounds.maximum.z);
+    }
     if (!bounds.valid) {
         setStatus("NO OBJECTS TO FRAME");
         return;
