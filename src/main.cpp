@@ -13,6 +13,7 @@
 
 namespace {
 constexpr uint32_t MAX_FRAMES_IN_FLIGHT = 2;
+constexpr Uint64 TARGET_FRAME_TIME_MS = 1000 / 60;
 }
 
 int main() {
@@ -168,6 +169,7 @@ int main() {
     };
 
     while (running) {
+        const Uint64 frameStart = SDL_GetTicks64();
         SDL_Event event{};
         while (SDL_PollEvent(&event)) {
             if (event.type == SDL_QUIT ||
@@ -300,6 +302,14 @@ int main() {
             break;
         }
         currentFrame = (currentFrame + 1) % MAX_FRAMES_IN_FLIGHT;
+
+        // Keep the prototype renderer near 60 FPS instead of burning GPU
+        // time producing frames faster than needed. Remove/configure this
+        // cap later when the engine has a frame-pacing/settings system.
+        const Uint64 frameElapsed = SDL_GetTicks64() - frameStart;
+        if (frameElapsed < TARGET_FRAME_TIME_MS) {
+            SDL_Delay(static_cast<Uint32>(TARGET_FRAME_TIME_MS - frameElapsed));
+        }
     }
 
     vkDeviceWaitIdle(device.getDevice());
