@@ -4,6 +4,7 @@
 #include <vulkan/vulkan.h>
 
 #include "renderer/Vertex.h"
+#include <vector>
 
 class BufferManager {
 public:
@@ -13,6 +14,10 @@ public:
     bool createFloorBuffers();
     bool createSphereBuffers();
     bool createCylinderBuffers();
+    bool createImportedBuffers(const std::vector<Vertex>& vertices, const std::vector<uint32_t>& indices);
+    VkBuffer getImportedVertexBuffer() const;
+    VkBuffer getImportedIndexBuffer() const;
+    uint32_t getImportedIndexCount() const;
     VkBuffer getVertexBuffer() const;
     VkBuffer getIndexBuffer() const;
     uint32_t getIndexCount() const;
@@ -59,4 +64,9 @@ private:
     VkBuffer cylinderIndexBuffer = VK_NULL_HANDLE;
     VkDeviceMemory cylinderIndexMemory = VK_NULL_HANDLE;
     uint32_t cylinderIndexCount = 0;
+    VkBuffer importedVertexBuffer = VK_NULL_HANDLE;
+    VkDeviceMemory importedVertexMemory = VK_NULL_HANDLE;
+    VkBuffer importedIndexBuffer = VK_NULL_HANDLE;
+    VkDeviceMemory importedIndexMemory = VK_NULL_HANDLE;
+    uint32_t importedIndexCount = 0;
 };
