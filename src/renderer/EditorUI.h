@@ -101,6 +101,18 @@ private:
     std::string status = "READY";
     std::deque<std::string> consoleLines;
 
+    struct ProjectAsset {
+        std::string name;
+        std::string type;
+        std::string size;
+    };
+    std::vector<ProjectAsset> projectAssets;
+    std::string projectBrowserError;
+    Uint64 projectBrowserLastRefresh = 0;
+    std::vector<std::string> cachedDiagnostics;
+    std::string cachedQualitySummary;
+    Uint64 diagnosticsLastRefresh = 0;
+
     double cpuFrameMs = 0.0;
     double gpuFrameMs = 0.0;
     double framesPerSecond = 0.0;
@@ -120,6 +132,7 @@ private:
         const std::vector<std::vector<size_t>>& children);
     void drawInspector();
     void drawProject();
+    void refreshProjectAssets();
     void drawConsole();
     void drawProfiler();
     void drawWorldSettings();
