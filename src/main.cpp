@@ -198,9 +198,12 @@ int main() {
     uint32_t currentFrame = 0;
     Camera camera;
     Scene scene;
+    float fieldOfViewDegrees = 45.0f;
     Uint64 previousFrameTime = SDL_GetTicks64();
+    Uint64 titleUpdateTime = previousFrameTime;
+    uint32_t titleFrameCount = 0;
 
-    std::cout << "Controls: WASD move, Space/Ctrl up/down, hold right mouse to look, P pause/resume animation, Shift sprint, R reset camera, Escape releases mouse or exits.\n";
+    std::cout << "Controls: WASD move, Space/Ctrl up/down, hold right mouse to look, mouse wheel adjusts FOV, 1/2/3 spawn cube/sphere/cylinder, Backspace removes the last object, P pause animation, Shift sprint, R reset camera, Escape releases mouse or exits.\n";
 
     auto recreateSwapchain = [&]() -> bool {
         int width = 0;
@@ -294,6 +297,33 @@ int main() {
                 scene.setAnimationEnabled(!scene.isAnimationEnabled());
                 std::cout << "Scene animation "
                           << (scene.isAnimationEnabled() ? "resumed." : "paused.") << '\n';
+            } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
+                (event.key.keysym.sym == SDLK_1 ||
+                 event.key.keysym.sym == SDLK_2 ||
+                 event.key.keysym.sym == SDLK_3)) {
+                const Vec3 spawnPosition{
+                    camera.position.x + camera.forward().x * 3.0f,
+                    camera.position.y + camera.forward().y * 3.0f,
+                    camera.position.z + camera.forward().z * 3.0f
+                };
+                const MeshType mesh = event.key.keysym.sym == SDLK_1 ? MeshType::Cube :
+                    (event.key.keysym.sym == SDLK_2 ? MeshType::Sphere : MeshType::Cylinder);
+                scene.addObject(mesh, spawnPosition);
+                std::cout << "Spawned "
+                          << (mesh == MeshType::Cube ? "cube" :
+                              (mesh == MeshType::Sphere ? "sphere" : "cylinder"))
+                          << ". Scene objects: " << scene.getObjectCount() << '\\n';
+            } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
+                event.key.keysym.sym == SDLK_BACKSPACE) {
+                if (scene.removeLastObject())
+                    std::cout << "Removed last scene object. Scene objects: "
+                              << scene.getObjectCount() << '\\n';
+                else
+                    std::cout << "The floor cannot be removed.\\n";
+            } else if (event.type == SDL_MOUSEWHEEL) {
+                fieldOfViewDegrees = std::clamp(
+                    fieldOfViewDegrees - static_cast<float>(event.wheel.y) * 3.0f,
+                    30.0f, 90.0f);
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 event.key.keysym.sym == SDLK_r) {
                 camera = Camera{};
@@ -417,7 +447,9 @@ int main() {
         const float aspect = static_cast<float>(swapchainManager.getExtent().width) /
             static_cast<float>(swapchainManager.getExtent().height);
         const Mat4 view = camera.viewMatrix();
-        const Mat4 projection = Mat4::perspective(0.78539816339f, aspect, 0.1f, 100.0f);
+        constexpr float degreesToRadians = 0.017453292519943295f;
+        const Mat4 projection = Mat4::perspective(
+            fieldOfViewDegrees * degreesToRadians, aspect, 0.1f, 100.0f);
         for (const SceneObject& object : scene.getObjects()) {
             const bool isFloor = object.mesh == MeshType::Floor;
             const bool isSphere = object.mesh == MeshType::Sphere;
@@ -496,6 +528,20 @@ int main() {
             break;
         }
         currentFrame = (currentFrame + 1) % MAX_FRAMES_IN_FLIGHT;
+
+        // Update diagnostics at a low frequency to avoid title-bar work every frame.
+        ++titleFrameCount;
+        const Uint64 titleNow = SDL_GetTicks64();
+        if (titleNow - titleUpdateTime >= 500) {
+            const double elapsedSeconds = static_cast<double>(titleNow - titleUpdateTime) / 1000.0;
+            const double fps = static_cast<double>(titleFrameCount) / elapsedSeconds;
+            const std::string title = "Orion | " + std::to_string(static_cast<int>(fps)) +
+                " FPS | " + std::to_string(scene.getObjectCount()) + " objects | FOV " +
+                std::to_string(static_cast<int>(fieldOfViewDegrees)) + " deg";
+            SDL_SetWindowTitle(windowManager.getWindow(), title.c_str());
+            titleUpdateTime = titleNow;
+            titleFrameCount = 0;
+        }
 
         // Keep the prototype renderer near 60 FPS instead of burning GPU
         // time producing frames faster than needed. Remove/configure this
