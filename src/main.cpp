@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <filesystem>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -201,8 +202,7 @@ int main() {
     uint32_t currentFrame = 0;
     Camera camera;
     Scene scene;
-    bool importedMeshLoaded = false;
-    std::string importedMeshPath;
+    std::vector<std::string> importedMeshPaths;
     SceneHistory sceneHistory;
     EditorUI editorUI(scene, sceneHistory, camera);
     if (editorUI.isAvailable()) {
@@ -463,26 +463,48 @@ int main() {
                 }
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 event.key.keysym.sym == SDLK_F6) {
-                if (importedMeshLoaded) {
-                    std::cout << "One imported OBJ asset is currently supported per run. Restart Orion to replace it.\\n";
+                namespace fs = std::filesystem;
+                std::vector<std::string> candidates;
+                std::error_code directoryError;
+                for (const fs::directory_entry& entry : fs::directory_iterator("assets", directoryError)) {
+                    if (directoryError) break;
+                    if (!entry.is_regular_file(directoryError)) continue;
+                    std::string extension = entry.path().extension().string();
+                    std::transform(extension.begin(), extension.end(), extension.begin(),
+                        [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+                    if (extension == ".obj") candidates.push_back(entry.path().generic_string());
+                }
+                std::sort(candidates.begin(), candidates.end());
+                std::string path;
+                for (const std::string& candidate : candidates) {
+                    if (std::find(importedMeshPaths.begin(), importedMeshPaths.end(), candidate) ==
+                        importedMeshPaths.end()) { path = candidate; break; }
+                }
+                if (path.empty()) {
+                    std::cout << (candidates.empty()
+                        ? "No OBJ files found. Put .obj models in the assets/ folder.\\n"
+                        : "All OBJ files in assets/ are already loaded. Add another .obj file to import it.\\n");
                 } else {
-                    const std::string path = "assets/model.obj";
                     ObjMeshData mesh = ObjLoader::load(path);
                     if (!mesh.error.empty()) {
                         std::cout << "OBJ import failed: " << mesh.error << "\\n";
-                    } else if (!bufferManager.createImportedBuffers(mesh.vertices, mesh.indices)) {
-                        std::cout << "OBJ parsed, but Vulkan GPU upload failed.\\n";
                     } else {
-                        importedMeshLoaded = true;
-                        importedMeshPath = path;
-                        const Vec3 forward = camera.forward();
-                        const Vec3 position{camera.position.x + forward.x * 4.0f,
-                            camera.position.y + forward.y * 4.0f,
-                            camera.position.z + forward.z * 4.0f};
-                        sceneHistory.record(scene);
-                        scene.addImportedObject(path, position);
-                        std::cout << "Imported " << path << " (" << mesh.vertices.size()
-                            << " vertices, " << mesh.indices.size() / 3 << " triangles).\\n";
+                        uint32_t assetIndex = UINT32_MAX;
+                        if (!bufferManager.createImportedBuffers(mesh.vertices, mesh.indices, assetIndex)) {
+                            std::cout << "OBJ parsed, but Vulkan GPU upload failed.\\n";
+                        } else {
+                            importedMeshPaths.push_back(path);
+                            const Vec3 forward = camera.forward();
+                            const Vec3 position{camera.position.x + forward.x * 4.0f,
+                                camera.position.y + forward.y * 4.0f,
+                                camera.position.z + forward.z * 4.0f};
+                            sceneHistory.record(scene);
+                            scene.addImportedObject(path, position);
+                            std::cout << "Imported [" << assetIndex << "] " << path << " ("
+                                << mesh.vertices.size() << " vertices, "
+                                << mesh.indices.size() / 3 << " triangles). Loaded assets: "
+                                << importedMeshPaths.size() << "\\n";
+                        }
                     }
                 }
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
@@ -633,19 +655,24 @@ int main() {
             const bool isSphere = object.mesh == MeshType::Sphere;
             const bool isCylinder = object.mesh == MeshType::Cylinder;
             const bool isImported = object.mesh == MeshType::Imported;
-            if (isImported && (!importedMeshLoaded || object.assetPath != importedMeshPath)) continue;
-            const VkBuffer vertexBuffer = isFloor ? bufferManager.getFloorVertexBuffer() :
+            uint32_t importedAssetIndex = UINT32_MAX;
+            if (isImported) {
+                const auto found = std::find(importedMeshPaths.begin(), importedMeshPaths.end(), object.assetPath);
+                if (found == importedMeshPaths.end()) continue;
+                importedAssetIndex = static_cast<uint32_t>(std::distance(importedMeshPaths.begin(), found));
+            }
+            const VkBuffer vertexBuffer = isImported ? bufferManager.getImportedVertexBuffer(importedAssetIndex) :
+                (isFloor ? bufferManager.getFloorVertexBuffer() :
                 (isSphere ? bufferManager.getSphereVertexBuffer() :
-                (isCylinder ? bufferManager.getCylinderVertexBuffer() :
-                (isImported ? bufferManager.getImportedVertexBuffer() : bufferManager.getVertexBuffer())));
-            const VkBuffer indexBuffer = isFloor ? bufferManager.getFloorIndexBuffer() :
+                (isCylinder ? bufferManager.getCylinderVertexBuffer() : bufferManager.getVertexBuffer())));
+            const VkBuffer indexBuffer = isImported ? bufferManager.getImportedIndexBuffer(importedAssetIndex) :
+                (isFloor ? bufferManager.getFloorIndexBuffer() :
                 (isSphere ? bufferManager.getSphereIndexBuffer() :
-                (isCylinder ? bufferManager.getCylinderIndexBuffer() :
-                (isImported ? bufferManager.getImportedIndexBuffer() : bufferManager.getIndexBuffer())));
-            const uint32_t indexCount = isFloor ? bufferManager.getFloorIndexCount() :
+                (isCylinder ? bufferManager.getCylinderIndexBuffer() : bufferManager.getIndexBuffer())));
+            const uint32_t indexCount = isImported ? bufferManager.getImportedIndexCount(importedAssetIndex) :
+                (isFloor ? bufferManager.getFloorIndexCount() :
                 (isSphere ? bufferManager.getSphereIndexCount() :
-                (isCylinder ? bufferManager.getCylinderIndexCount() :
-                (isImported ? bufferManager.getImportedIndexCount() : bufferManager.getIndexCount())));
+                (isCylinder ? bufferManager.getCylinderIndexCount() : bufferManager.getIndexCount())));
             const VkDeviceSize vertexOffset = 0;
             vkCmdBindVertexBuffers(commandBuffer, 0, 1, &vertexBuffer, &vertexOffset);
             vkCmdBindIndexBuffer(commandBuffer, indexBuffer, 0, VK_INDEX_TYPE_UINT32);
