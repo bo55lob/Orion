@@ -294,17 +294,20 @@ public:
         // Account for the child's existing descendants as well as the new
         // parent chain. Checking only the parent's ancestry could create a
         // hierarchy deeper than the limit in one operation.
-        size_t childSubtreeDepth = 0;
+        std::vector<std::vector<size_t>> subtreeChildren(objects.size());
+        for (size_t i = 1; i < objects.size(); ++i) {
+            const int currentParent = objects[i].parentIndex;
+            if (currentParent >= 0 &&
+                static_cast<size_t>(currentParent) < objects.size())
+                subtreeChildren[static_cast<size_t>(currentParent)].push_back(i);
+        }
         std::vector<std::pair<size_t, size_t>> pending{{childIndex, 0}};
         while (!pending.empty()) {
             const auto current = pending.back();
             pending.pop_back();
-            childSubtreeDepth = std::max(childSubtreeDepth, current.second);
             if (parentDepth + 1 + current.second > maximumHierarchyDepth) return false;
-            for (size_t i = 1; i < objects.size(); ++i) {
-                if (objects[i].parentIndex == static_cast<int>(current.first))
-                    pending.emplace_back(i, current.second + 1);
-            }
+            for (size_t descendant : subtreeChildren[current.first])
+                pending.emplace_back(descendant, current.second + 1);
         }
         objects[childIndex].parentIndex = static_cast<int>(parentIndex);
         return true;
