@@ -873,14 +873,15 @@ public:
 
         constexpr float gravity = 9.81f;
         constexpr float floorTop = -0.83f;
-        for (SceneObject& object : objects) {
+        for (std::size_t objectIndex = 1; objectIndex < objects.size(); ++objectIndex) {
+            SceneObject& object = objects[objectIndex];
             if (!object.physicsEnabled || object.mesh == MeshType::Floor) continue;
             object.velocity.y -= gravity * object.gravityScale * dt;
             object.transform.position.x += object.velocity.x * dt;
             object.transform.position.y += object.velocity.y * dt;
             object.transform.position.z += object.velocity.z * dt;
 
-            const Vec3 half = collisionHalfExtent(object);
+            const Vec3 half = collisionWorldHalfExtent(objectIndex);
             const float restingHeight = floorTop + half.y;
             if (!objects.empty() &&
                 object.transform.position.y <= restingHeight + 0.001f &&
@@ -908,8 +909,8 @@ public:
         }
         if (hasDynamicObjects) {
             std::sort(sweepOrder.begin(), sweepOrder.end(), [&](std::size_t a, std::size_t b) {
-                const float minA = objects[a].transform.position.x - collisionHalfExtent(objects[a]).x;
-                const float minB = objects[b].transform.position.x - collisionHalfExtent(objects[b]).x;
+                const float minA = worldPosition(a).x - collisionWorldHalfExtent(a).x;
+                const float minB = worldPosition(b).x - collisionWorldHalfExtent(b).x;
                 return minA == minB ? a < b : minA < minB;
             });
         }
@@ -918,11 +919,11 @@ public:
         for (std::size_t orderA = 0; hasDynamicObjects && orderA < sweepOrder.size(); ++orderA) {
             const std::size_t firstIndex = sweepOrder[orderA];
             const SceneObject& first = objects[firstIndex];
-            const float firstMaxX = first.transform.position.x + collisionHalfExtent(first).x;
+            const float firstMaxX = worldPosition(firstIndex).x + collisionWorldHalfExtent(firstIndex).x;
             for (std::size_t orderB = orderA + 1; orderB < sweepOrder.size(); ++orderB) {
                 const std::size_t secondIndex = sweepOrder[orderB];
                 const SceneObject& second = objects[secondIndex];
-                const float secondMinX = second.transform.position.x - collisionHalfExtent(second).x;
+                const float secondMinX = worldPosition(secondIndex).x - collisionWorldHalfExtent(secondIndex).x;
                 if (secondMinX > firstMaxX) break;
                 if (!first.physicsEnabled && !second.physicsEnabled) continue;
                 candidatePairs.emplace_back(firstIndex, secondIndex);
@@ -951,12 +952,14 @@ public:
             if (!collisionLayersAllow(a, b)) continue;
             ++physicsNarrowPhaseTests;
 
-            const Vec3 halfA = collisionHalfExtent(a);
-            const Vec3 halfB = collisionHalfExtent(b);
+            const Vec3 halfA = collisionWorldHalfExtent(aIndex);
+            const Vec3 halfB = collisionWorldHalfExtent(bIndex);
+            const Vec3 positionA = worldPosition(aIndex);
+            const Vec3 positionB = worldPosition(bIndex);
             const Vec3 delta{
-                a.transform.position.x - b.transform.position.x,
-                a.transform.position.y - b.transform.position.y,
-                a.transform.position.z - b.transform.position.z
+                positionA.x - positionB.x,
+                positionA.y - positionB.y,
+                positionA.z - positionB.z
             };
             const float overlapX = halfA.x + halfB.x - std::abs(delta.x);
             const float overlapY = halfA.y + halfB.y - std::abs(delta.y);
@@ -1076,6 +1079,23 @@ private:
             base * object.transform.scale.x,
             base * object.transform.scale.y,
             base * object.transform.scale.z
+        };
+    }
+
+    Vec3 collisionWorldHalfExtent(std::size_t index) const {
+        if (index >= objects.size()) return {0.0f, 0.0f, 0.0f};
+        const Vec3 local = collisionHalfExtent(objects[index]);
+        const Mat4 world = worldMatrix(index);
+        return {
+            std::abs(world.values[0]) * local.x +
+                std::abs(world.values[4]) * local.y +
+                std::abs(world.values[8]) * local.z,
+            std::abs(world.values[1]) * local.x +
+                std::abs(world.values[5]) * local.y +
+                std::abs(world.values[9]) * local.z,
+            std::abs(world.values[2]) * local.x +
+                std::abs(world.values[6]) * local.y +
+                std::abs(world.values[10]) * local.z
         };
     }
 
