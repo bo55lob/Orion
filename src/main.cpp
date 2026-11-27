@@ -292,8 +292,15 @@ int main() {
         SDL_Event event{};
         while (SDL_PollEvent(&event)) {
             if (editorUI.handleEvent(event)) continue;
+            const Uint32 viewportWindowId = SDL_GetWindowID(windowManager.getWindow());
             if ((event.type == SDL_KEYDOWN || event.type == SDL_KEYUP) &&
-                event.key.windowID != SDL_GetWindowID(windowManager.getWindow())) continue;
+                event.key.windowID != viewportWindowId) continue;
+            if (event.type == SDL_WINDOWEVENT &&
+                event.window.windowID != viewportWindowId) continue;
+            if ((event.type == SDL_MOUSEBUTTONDOWN || event.type == SDL_MOUSEBUTTONUP) &&
+                event.button.windowID != viewportWindowId) continue;
+            if (event.type == SDL_MOUSEMOTION &&
+                event.motion.windowID != viewportWindowId) continue;
             if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 event.key.keysym.sym == SDLK_F10) {
                 editorUI.toggleVisibility();
