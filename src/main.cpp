@@ -221,9 +221,12 @@ int main() {
         for (const SceneObject& object : scene.getObjects()) {
             if (object.mesh != MeshType::Imported || object.assetPath.empty()) continue;
             const fs::path normalized = fs::path(object.assetPath).lexically_normal();
+            std::string assetExtension = normalized.extension().string();
+            std::transform(assetExtension.begin(), assetExtension.end(), assetExtension.begin(),
+                [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
             if (normalized.is_absolute() || normalized.empty() ||
                 *normalized.begin() != fs::path("assets") ||
-                normalized.extension() != ".obj") {
+                assetExtension != ".obj") {
                 std::cout << "Skipped unsafe or unsupported scene asset path: "
                           << object.assetPath << "\n";
                 continue;
