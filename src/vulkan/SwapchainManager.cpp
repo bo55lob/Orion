@@ -201,63 +201,78 @@ bool SwapchainManager::initialize(VkDevice logicalDevice,
     depthImageInfo.samples = VK_SAMPLE_COUNT_1_BIT;
     depthImageInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 
-    result = vkCreateImage(device, &depthImageInfo, nullptr, &depthImage);
-    if (result != VK_SUCCESS) {
-        std::cerr << "vkCreateImage for depth buffer failed: " << result << '\n';
-        shutdown();
-        return false;
-    }
-
-    VkMemoryRequirements depthMemoryRequirements{};
-    vkGetImageMemoryRequirements(device, depthImage, &depthMemoryRequirements);
     VkPhysicalDeviceMemoryProperties memoryProperties{};
     vkGetPhysicalDeviceMemoryProperties(physicalDevice, &memoryProperties);
-    uint32_t depthMemoryType = UINT32_MAX;
-    for (uint32_t i = 0; i < memoryProperties.memoryTypeCount; ++i) {
-        if ((depthMemoryRequirements.memoryTypeBits & (1u << i)) != 0 &&
-            (memoryProperties.memoryTypes[i].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) != 0) {
-            depthMemoryType = i;
-            break;
+    depthImages.reserve(swapchainImages.size());
+    depthImageMemories.reserve(swapchainImages.size());
+    depthImageViews.reserve(swapchainImages.size());
+
+    // Each swapchain image gets its own depth target. Frames in flight can
+    // otherwise write to one shared depth image concurrently.
+    for (size_t imageIndex = 0; imageIndex < swapchainImages.size(); ++imageIndex) {
+        VkImage depthImage = VK_NULL_HANDLE;
+        result = vkCreateImage(device, &depthImageInfo, nullptr, &depthImage);
+        if (result != VK_SUCCESS) {
+            std::cerr << "vkCreateImage for depth buffer failed: " << result << '\\n';
+            shutdown();
+            return false;
         }
-    }
-    if (depthMemoryType == UINT32_MAX) {
-        std::cerr << "No compatible device-local memory type for the depth buffer.\n";
-        shutdown();
-        return false;
-    }
+        depthImages.push_back(depthImage);
 
-    VkMemoryAllocateInfo depthAllocationInfo{};
-    depthAllocationInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
-    depthAllocationInfo.allocationSize = depthMemoryRequirements.size;
-    depthAllocationInfo.memoryTypeIndex = depthMemoryType;
-    result = vkAllocateMemory(device, &depthAllocationInfo, nullptr, &depthImageMemory);
-    if (result != VK_SUCCESS) {
-        std::cerr << "Depth buffer memory allocation failed: " << result << '\n';
-        shutdown();
-        return false;
-    }
-    result = vkBindImageMemory(device, depthImage, depthImageMemory, 0);
-    if (result != VK_SUCCESS) {
-        std::cerr << "Binding depth buffer memory failed: " << result << '\n';
-        shutdown();
-        return false;
-    }
+        VkMemoryRequirements memoryRequirements{};
+        vkGetImageMemoryRequirements(device, depthImage, &memoryRequirements);
+        uint32_t memoryType = UINT32_MAX;
+        for (uint32_t i = 0; i < memoryProperties.memoryTypeCount; ++i) {
+            if ((memoryRequirements.memoryTypeBits & (1u << i)) != 0 &&
+                (memoryProperties.memoryTypes[i].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) != 0) {
+                memoryType = i;
+                break;
+            }
+        }
+        if (memoryType == UINT32_MAX) {
+            std::cerr << "No compatible device-local memory type for the depth buffer.\\n";
+            shutdown();
+            return false;
+        }
 
-    VkImageViewCreateInfo depthViewInfo{};
-    depthViewInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
-    depthViewInfo.image = depthImage;
-    depthViewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
-    depthViewInfo.format = depthFormat;
-    depthViewInfo.subresourceRange.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
-    depthViewInfo.subresourceRange.baseMipLevel = 0;
-    depthViewInfo.subresourceRange.levelCount = 1;
-    depthViewInfo.subresourceRange.baseArrayLayer = 0;
-    depthViewInfo.subresourceRange.layerCount = 1;
-    result = vkCreateImageView(device, &depthViewInfo, nullptr, &depthImageView);
-    if (result != VK_SUCCESS) {
-        std::cerr << "Creating depth buffer image view failed: " << result << '\n';
-        shutdown();
-        return false;
+        VkMemoryAllocateInfo allocationInfo{};
+        allocationInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+        allocationInfo.allocationSize = memoryRequirements.size;
+        allocationInfo.memoryTypeIndex = memoryType;
+        VkDeviceMemory memory = VK_NULL_HANDLE;
+        result = vkAllocateMemory(device, &allocationInfo, nullptr, &memory);
+        if (result != VK_SUCCESS) {
+            std::cerr << "Depth buffer memory allocation failed: " << result << '\\n';
+            shutdown();
+            return false;
+        }
+        depthImageMemories.push_back(memory);
+
+        result = vkBindImageMemory(device, depthImage, memory, 0);
+        if (result != VK_SUCCESS) {
+            std::cerr << "Binding depth buffer memory failed: " << result << '\\n';
+            shutdown();
+            return false;
+        }
+
+        VkImageViewCreateInfo viewInfo{};
+        viewInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+        viewInfo.image = depthImage;
+        viewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
+        viewInfo.format = depthFormat;
+        viewInfo.subresourceRange.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
+        viewInfo.subresourceRange.baseMipLevel = 0;
+        viewInfo.subresourceRange.levelCount = 1;
+        viewInfo.subresourceRange.baseArrayLayer = 0;
+        viewInfo.subresourceRange.layerCount = 1;
+        VkImageView view = VK_NULL_HANDLE;
+        result = vkCreateImageView(device, &viewInfo, nullptr, &view);
+        if (result != VK_SUCCESS) {
+            std::cerr << "Creating depth buffer image view failed: " << result << '\\n';
+            shutdown();
+            return false;
+        }
+        depthImageViews.push_back(view);
     }
 
     VkAttachmentDescription colorAttachment{};
@@ -297,9 +312,12 @@ bool SwapchainManager::initialize(VkDevice logicalDevice,
     VkSubpassDependency dependency{};
     dependency.srcSubpass = VK_SUBPASS_EXTERNAL;
     dependency.dstSubpass = 0;
-    dependency.srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-    dependency.dstStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-    dependency.dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+    dependency.srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT |
+        VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
+    dependency.dstStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT |
+        VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT;
+    dependency.dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT |
+        VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
 
     VkRenderPassCreateInfo renderPassInfo{};
     renderPassInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO;
@@ -323,7 +341,7 @@ bool SwapchainManager::initialize(VkDevice logicalDevice,
         VkFramebufferCreateInfo framebufferInfo{};
         framebufferInfo.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
         framebufferInfo.renderPass = renderPass;
-        const VkImageView attachments[] = { imageView, depthImageView };
+        const VkImageView attachments[] = { imageView, depthImageViews[framebuffers.size()] };
         framebufferInfo.attachmentCount = 2;
         framebufferInfo.pAttachments = attachments;
         framebufferInfo.width = extent.width;
@@ -359,9 +377,12 @@ void SwapchainManager::shutdown() {
             if (framebuffer != VK_NULL_HANDLE) vkDestroyFramebuffer(device, framebuffer, nullptr);
         for (VkImageView imageView : swapchainImageViews)
             if (imageView != VK_NULL_HANDLE) vkDestroyImageView(device, imageView, nullptr);
-        if (depthImageView != VK_NULL_HANDLE) vkDestroyImageView(device, depthImageView, nullptr);
-        if (depthImage != VK_NULL_HANDLE) vkDestroyImage(device, depthImage, nullptr);
-        if (depthImageMemory != VK_NULL_HANDLE) vkFreeMemory(device, depthImageMemory, nullptr);
+        for (VkImageView view : depthImageViews)
+            if (view != VK_NULL_HANDLE) vkDestroyImageView(device, view, nullptr);
+        for (VkImage image : depthImages)
+            if (image != VK_NULL_HANDLE) vkDestroyImage(device, image, nullptr);
+        for (VkDeviceMemory memory : depthImageMemories)
+            if (memory != VK_NULL_HANDLE) vkFreeMemory(device, memory, nullptr);
         if (renderPass != VK_NULL_HANDLE) vkDestroyRenderPass(device, renderPass, nullptr);
         if (swapchain != VK_NULL_HANDLE) vkDestroySwapchainKHR(device, swapchain, nullptr);
     }
@@ -370,9 +391,9 @@ void SwapchainManager::shutdown() {
     swapchainImages.clear();
     renderPass = VK_NULL_HANDLE;
     depthFormat = VK_FORMAT_UNDEFINED;
-    depthImageView = VK_NULL_HANDLE;
-    depthImage = VK_NULL_HANDLE;
-    depthImageMemory = VK_NULL_HANDLE;
+    depthImageViews.clear();
+    depthImages.clear();
+    depthImageMemories.clear();
     swapchain = VK_NULL_HANDLE;
     swapchainImageFormat = VK_FORMAT_UNDEFINED;
     extent = {};
