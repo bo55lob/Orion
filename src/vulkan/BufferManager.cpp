@@ -192,9 +192,9 @@ bool BufferManager::createTriangleBuffers() {
     }
 
     constexpr std::array<Vertex, 3> vertices{{
-        {{{ 0.0f, -0.65f}}, {{1.0f, 0.25f, 0.20f}}},
-        {{{ 0.65f, 0.55f}}, {{0.20f, 1.0f, 0.35f}}},
-        {{{-0.65f, 0.55f}}, {{0.20f, 0.45f, 1.0f}}}
+        {{ 0.0f, -0.65f}, {1.0f, 0.25f, 0.20f}},
+        {{ 0.65f, 0.55f}, {0.20f, 1.0f, 0.35f}},
+        {{-0.65f, 0.55f}, {0.20f, 0.45f, 1.0f}}
     }};
     constexpr std::array<uint32_t, 3> indices{{0, 1, 2}};
 
