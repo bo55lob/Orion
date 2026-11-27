@@ -361,7 +361,16 @@ public:
     bool isSelectedIsolated() const {
         if (selectedIndex == 0 || selectedIndex >= objects.size()) return false;
         for (size_t i = 1; i < objects.size(); ++i) {
-            if (i != selectedIndex && objects[i].visible) return false;
+            if (i == selectedIndex || !objects[i].visible) continue;
+            int ancestor = objects[selectedIndex].parentIndex;
+            size_t depth = 0;
+            bool isAncestor = false;
+            while (ancestor >= 0 && static_cast<size_t>(ancestor) < objects.size() &&
+                ++depth <= objects.size()) {
+                if (static_cast<size_t>(ancestor) == i) { isAncestor = true; break; }
+                ancestor = objects[static_cast<size_t>(ancestor)].parentIndex;
+            }
+            if (!isAncestor) return false;
         }
         return true;
     }
