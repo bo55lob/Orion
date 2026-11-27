@@ -196,9 +196,9 @@ int main() {
     const std::string fragmentShaderPath = shaderDirectory + "/triangle.frag.spv";
     std::error_code vertexTimeError, fragmentTimeError;
     auto loadedVertexShaderTime = std::filesystem::last_write_time(vertexShaderPath, vertexTimeError);
-    auto loadedFragmentShaderTime = fs::last_write_time(fragmentShaderPath, fragmentTimeError);
+    auto loadedFragmentShaderTime = std::filesystem::last_write_time(fragmentShaderPath, fragmentTimeError);
     if (vertexTimeError) loadedVertexShaderTime = std::filesystem::file_time_type::min();
-    if (fragmentTimeError) loadedFragmentShaderTime = fs::file_time_type::min();
+    if (fragmentTimeError) loadedFragmentShaderTime = std::filesystem::file_time_type::min();
     auto pendingVertexShaderTime = loadedVertexShaderTime;
     auto pendingFragmentShaderTime = loadedFragmentShaderTime;
     auto shaderChangeDetectedAt = std::chrono::steady_clock::now();
@@ -208,8 +208,8 @@ int main() {
     // device is idled before replacing a pipeline that may still be in flight.
     auto reloadShaders = [&](bool force) -> bool {
         std::error_code vertexError, fragmentError;
-        const auto vertexTime = fs::last_write_time(vertexShaderPath, vertexError);
-        const auto fragmentTime = fs::last_write_time(fragmentShaderPath, fragmentError);
+        const auto vertexTime = std::filesystem::last_write_time(vertexShaderPath, vertexError);
+        const auto fragmentTime = std::filesystem::last_write_time(fragmentShaderPath, fragmentError);
         if (vertexError || fragmentError) {
             std::cerr << "Shader reload skipped: could not read shader timestamps.\n";
             return false;
@@ -351,12 +351,12 @@ int main() {
         size_t restored = 0;
         for (const SceneObject& object : scene.getObjects()) {
             if (object.mesh != MeshType::Imported || object.assetPath.empty()) continue;
-            const fs::path normalized = fs::path(object.assetPath).lexically_normal();
+            const std::filesystem::path normalized = std::filesystem::path(object.assetPath).lexically_normal();
             std::string assetExtension = normalized.extension().string();
             std::transform(assetExtension.begin(), assetExtension.end(), assetExtension.begin(),
                 [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
             if (normalized.is_absolute() || normalized.empty() ||
-                *normalized.begin() != fs::path("assets") ||
+                *normalized.begin() != std::filesystem::path("assets") ||
                 assetExtension != ".obj") {
                 std::cout << "Skipped unsafe or unsupported scene asset path: "
                           << object.assetPath << "\n";
@@ -805,7 +805,7 @@ int main() {
                 namespace fs = std::filesystem;
                 std::error_code directoryError;
                 size_t queuedImports = 0;
-                for (const fs::directory_entry& entry : fs::directory_iterator("assets", directoryError)) {
+                for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator("assets", directoryError)) {
                     if (directoryError) break;
                     if (!entry.is_regular_file(directoryError)) continue;
                     std::string extension = entry.path().extension().string();
@@ -829,7 +829,7 @@ int main() {
                 namespace fs = std::filesystem;
                 std::vector<std::string> candidates;
                 std::error_code directoryError;
-                for (const fs::directory_entry& entry : fs::directory_iterator("assets", directoryError)) {
+                for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator("assets", directoryError)) {
                     if (directoryError) break;
                     if (!entry.is_regular_file(directoryError)) continue;
                     std::string extension = entry.path().extension().string();
