@@ -83,6 +83,7 @@ private:
         for (std::size_t i = 0; i < left.size(); ++i) {
             if (left[i].mesh != right[i].mesh || left[i].name != right[i].name ||
                 left[i].assetPath != right[i].assetPath ||
+                left[i].parentIndex != right[i].parentIndex ||
                 !sameVec(left[i].transform.position, right[i].transform.position) ||
                 !sameVec(left[i].transform.rotation, right[i].transform.rotation) ||
                 !sameVec(left[i].transform.scale, right[i].transform.scale) ||
@@ -149,19 +150,20 @@ namespace SceneDiagnostics {
         }
     }
 
-    inline Bounds boundsOf(const SceneObject& object) {
+    inline Bounds boundsOf(const Scene& scene, std::size_t index) {
+        const SceneObject& object = scene.getObjects()[index];
         const Vec3 half = estimateLocalHalfExtent(object.mesh);
-        const Vec3 scale = absVec(object.transform.scale);
+        const Vec3 scale = absVec(scene.worldScale(index));
         const Vec3 extent{half.x * scale.x, half.y * scale.y, half.z * scale.z};
-        const Vec3 p = object.transform.position;
+        const Vec3 p = scene.worldPosition(index);
         return {{p.x - extent.x, p.y - extent.y, p.z - extent.z},
                 {p.x + extent.x, p.y + extent.y, p.z + extent.z}, true};
     }
 
     inline Bounds sceneBounds(const Scene& scene) {
         Bounds result;
-        for (const SceneObject& object : scene.getObjects()) {
-            const Bounds item = boundsOf(object);
+        for (std::size_t index = 0; index < scene.getObjects().size(); ++index) {
+            const Bounds item = boundsOf(scene, index);
             if (!item.valid) continue;
             if (!result.valid) {
                 result = item;
@@ -211,6 +213,9 @@ namespace SceneDiagnostics {
             if (object.mesh == MeshType::Imported && object.assetPath.empty())
                 issues.push_back("Imported object #" + std::to_string(i) +
                     " has no source asset path.");
+            if (object.parentIndex >= 0 && object.physicsEnabled)
+                issues.push_back("Parented object #" + std::to_string(i) +
+                    " has independent physics enabled; unparent it before enabling dynamic physics.");
             if (object.mesh == MeshType::Imported && !object.assetPath.empty()) {
                 std::error_code assetError;
                 const bool assetExists = std::filesystem::is_regular_file(
