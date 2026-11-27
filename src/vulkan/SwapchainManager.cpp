@@ -1,18 +1,178 @@
 #include "vulkan/SwapchainManager.h"
 
-#include <iostream>
+#include <SDL_vulkan.h>
 
-bool SwapchainManager::initialize(VkDevice logicalDevice, uint32_t width, uint32_t height) {
-    (void)width;
-    (void)height;
-    if (logicalDevice == VK_NULL_HANDLE) {
-        std::cerr << "SwapchainManager requires a valid Vulkan device.\n";
+#include <algorithm>
+#include <iostream>
+#include <limits>
+#include <vector>
+
+bool SwapchainManager::initialize(VkDevice logicalDevice,
+    VkPhysicalDevice physicalDevice, VkSurfaceKHR surface, SDL_Window* window,
+    uint32_t width, uint32_t height) {
+    if (logicalDevice == VK_NULL_HANDLE || physicalDevice == VK_NULL_HANDLE ||
+        surface == VK_NULL_HANDLE || window == nullptr) {
+        std::cerr << "SwapchainManager requires a device, physical device, surface, and window.\n";
         return false;
     }
     device = logicalDevice;
 
+    VkSurfaceCapabilitiesKHR capabilities{};
+    VkResult result = vkGetPhysicalDeviceSurfaceCapabilitiesKHR(physicalDevice, surface, &capabilities);
+    if (result != VK_SUCCESS) {
+        std::cerr << "vkGetPhysicalDeviceSurfaceCapabilitiesKHR failed: " << result << '\n';
+        shutdown();
+        return false;
+    }
+
+    uint32_t formatCount = 0;
+    result = vkGetPhysicalDeviceSurfaceFormatsKHR(physicalDevice, surface, &formatCount, nullptr);
+    if (result != VK_SUCCESS || formatCount == 0) {
+        std::cerr << "No Vulkan surface formats are available (result " << result << ").\n";
+        shutdown();
+        return false;
+    }
+    std::vector<VkSurfaceFormatKHR> formats(formatCount);
+    result = vkGetPhysicalDeviceSurfaceFormatsKHR(physicalDevice, surface, &formatCount, formats.data());
+    if (result != VK_SUCCESS) {
+        std::cerr << "Could not query Vulkan surface formats: " << result << '\n';
+        shutdown();
+        return false;
+    }
+
+    VkSurfaceFormatKHR surfaceFormat = formats.front();
+    for (const auto& available : formats) {
+        if (available.format == VK_FORMAT_B8G8R8A8_SRGB &&
+            available.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR) {
+            surfaceFormat = available;
+            break;
+        }
+    }
+
+    uint32_t presentModeCount = 0;
+    result = vkGetPhysicalDeviceSurfacePresentModesKHR(physicalDevice, surface, &presentModeCount, nullptr);
+    if (result != VK_SUCCESS || presentModeCount == 0) {
+        std::cerr << "No Vulkan presentation modes are available (result " << result << ").\n";
+        shutdown();
+        return false;
+    }
+    std::vector<VkPresentModeKHR> presentModes(presentModeCount);
+    result = vkGetPhysicalDeviceSurfacePresentModesKHR(physicalDevice, surface, &presentModeCount, presentModes.data());
+    if (result != VK_SUCCESS) {
+        std::cerr << "Could not query Vulkan presentation modes: " << result << '\n';
+        shutdown();
+        return false;
+    }
+
+    VkPresentModeKHR presentMode = VK_PRESENT_MODE_FIFO_KHR;
+    for (const auto mode : presentModes) {
+        if (mode == VK_PRESENT_MODE_MAILBOX_KHR) {
+            presentMode = mode;
+            break;
+        }
+    }
+
+    if (capabilities.currentExtent.width != std::numeric_limits<uint32_t>::max()) {
+        extent = capabilities.currentExtent;
+    } else {
+        int drawableWidth = 0;
+        int drawableHeight = 0;
+        SDL_Vulkan_GetDrawableSize(window, &drawableWidth, &drawableHeight);
+        if (drawableWidth <= 0 || drawableHeight <= 0) {
+            drawableWidth = static_cast<int>(width);
+            drawableHeight = static_cast<int>(height);
+        }
+        extent.width = std::clamp(static_cast<uint32_t>(drawableWidth),
+            capabilities.minImageExtent.width, capabilities.maxImageExtent.width);
+        extent.height = std::clamp(static_cast<uint32_t>(drawableHeight),
+            capabilities.minImageExtent.height, capabilities.maxImageExtent.height);
+    }
+
+    uint32_t imageCount = capabilities.minImageCount + 1;
+    if (capabilities.maxImageCount > 0 && imageCount > capabilities.maxImageCount) {
+        imageCount = capabilities.maxImageCount;
+    }
+
+    VkSwapchainCreateInfoKHR swapchainInfo{};
+    swapchainInfo.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR;
+    swapchainInfo.surface = surface;
+    swapchainInfo.minImageCount = imageCount;
+    swapchainInfo.imageFormat = surfaceFormat.format;
+    swapchainInfo.imageColorSpace = surfaceFormat.colorSpace;
+    swapchainInfo.imageExtent = extent;
+    swapchainInfo.imageArrayLayers = 1;
+    swapchainInfo.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+    swapchainInfo.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    swapchainInfo.preTransform = capabilities.currentTransform;
+    swapchainInfo.compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
+    if ((capabilities.supportedCompositeAlpha & VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR) == 0) {
+        const VkCompositeAlphaFlagBitsKHR options[] = {
+            VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR,
+            VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR,
+            VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR
+        };
+        for (const auto option : options) {
+            if ((capabilities.supportedCompositeAlpha & option) != 0) {
+                swapchainInfo.compositeAlpha = option;
+                break;
+            }
+        }
+    }
+    swapchainInfo.presentMode = presentMode;
+    swapchainInfo.clipped = VK_TRUE;
+    swapchainInfo.oldSwapchain = VK_NULL_HANDLE;
+
+    result = vkCreateSwapchainKHR(device, &swapchainInfo, nullptr, &swapchain);
+    if (result != VK_SUCCESS) {
+        std::cerr << "vkCreateSwapchainKHR failed: " << result << '\n';
+        shutdown();
+        return false;
+    }
+
+    result = vkGetSwapchainImagesKHR(device, swapchain, &swapchainImageCount, nullptr);
+    if (result != VK_SUCCESS || swapchainImageCount == 0) {
+        std::cerr << "Could not retrieve swapchain images: " << result << '\n';
+        shutdown();
+        return false;
+    }
+    swapchainImages.resize(swapchainImageCount);
+    result = vkGetSwapchainImagesKHR(device, swapchain, &swapchainImageCount, swapchainImages.data());
+    if (result != VK_SUCCESS) {
+        std::cerr << "vkGetSwapchainImagesKHR failed: " << result << '\n';
+        shutdown();
+        return false;
+    }
+    swapchainImageFormat = surfaceFormat.format;
+
+    swapchainImageViews.reserve(swapchainImages.size());
+    for (const VkImage image : swapchainImages) {
+        VkImageViewCreateInfo viewInfo{};
+        viewInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+        viewInfo.image = image;
+        viewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
+        viewInfo.format = swapchainImageFormat;
+        viewInfo.components.r = VK_COMPONENT_SWIZZLE_IDENTITY;
+        viewInfo.components.g = VK_COMPONENT_SWIZZLE_IDENTITY;
+        viewInfo.components.b = VK_COMPONENT_SWIZZLE_IDENTITY;
+        viewInfo.components.a = VK_COMPONENT_SWIZZLE_IDENTITY;
+        viewInfo.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+        viewInfo.subresourceRange.baseMipLevel = 0;
+        viewInfo.subresourceRange.levelCount = 1;
+        viewInfo.subresourceRange.baseArrayLayer = 0;
+        viewInfo.subresourceRange.layerCount = 1;
+
+        VkImageView imageView = VK_NULL_HANDLE;
+        result = vkCreateImageView(device, &viewInfo, nullptr, &imageView);
+        if (result != VK_SUCCESS) {
+            std::cerr << "vkCreateImageView failed: " << result << '\n';
+            shutdown();
+            return false;
+        }
+        swapchainImageViews.push_back(imageView);
+    }
+
     VkAttachmentDescription colorAttachment{};
-    colorAttachment.format = VK_FORMAT_B8G8R8A8_UNORM;
+    colorAttachment.format = swapchainImageFormat;
     colorAttachment.samples = VK_SAMPLE_COUNT_1_BIT;
     colorAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
     colorAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
@@ -46,24 +206,46 @@ bool SwapchainManager::initialize(VkDevice logicalDevice, uint32_t width, uint32
     renderPassInfo.dependencyCount = 1;
     renderPassInfo.pDependencies = &dependency;
 
-    const VkResult result = vkCreateRenderPass(device, &renderPassInfo, nullptr, &renderPass);
+    result = vkCreateRenderPass(device, &renderPassInfo, nullptr, &renderPass);
     if (result != VK_SUCCESS) {
         std::cerr << "vkCreateRenderPass failed: " << result << '\n';
-        renderPass = VK_NULL_HANDLE;
-        device = VK_NULL_HANDLE;
+        shutdown();
         return false;
     }
-    std::cerr << "Note: swapchain creation is not implemented yet.\n";
+
+    framebuffers.reserve(swapchainImageViews.size());
+    for (const VkImageView imageView : swapchainImageViews) {
+        VkFramebufferCreateInfo framebufferInfo{};
+        framebufferInfo.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
+        framebufferInfo.renderPass = renderPass;
+        framebufferInfo.attachmentCount = 1;
+        framebufferInfo.pAttachments = &imageView;
+        framebufferInfo.width = extent.width;
+        framebufferInfo.height = extent.height;
+        framebufferInfo.layers = 1;
+
+        VkFramebuffer framebuffer = VK_NULL_HANDLE;
+        result = vkCreateFramebuffer(device, &framebufferInfo, nullptr, &framebuffer);
+        if (result != VK_SUCCESS) {
+            std::cerr << "vkCreateFramebuffer failed: " << result << '\n';
+            shutdown();
+            return false;
+        }
+        framebuffers.push_back(framebuffer);
+    }
+
     return true;
 }
 
 VkSwapchainKHR SwapchainManager::getSwapchain() const { return swapchain; }
-std::vector<VkImage> SwapchainManager::getSwapchainImages() const { return swapchainImages; }
-std::vector<VkImageView> SwapchainManager::getSwapchainImageViews() const { return swapchainImageViews; }
+const std::vector<VkImage>& SwapchainManager::getSwapchainImages() const { return swapchainImages; }
+const std::vector<VkImageView>& SwapchainManager::getSwapchainImageViews() const { return swapchainImageViews; }
 VkFormat SwapchainManager::getSwapchainImageFormat() const { return swapchainImageFormat; }
-std::vector<VkFramebuffer> SwapchainManager::getFramebuffers() const { return framebuffers; }
+const std::vector<VkFramebuffer>& SwapchainManager::getFramebuffers() const { return framebuffers; }
 VkRenderPass SwapchainManager::getRenderPass() const { return renderPass; }
+VkExtent2D SwapchainManager::getExtent() const { return extent; }
 uint32_t SwapchainManager::getCurrentImageIndex() const { return currentImageIndex; }
+void SwapchainManager::setCurrentImageIndex(uint32_t index) { currentImageIndex = index; }
 
 void SwapchainManager::shutdown() {
     if (device != VK_NULL_HANDLE) {
@@ -80,6 +262,7 @@ void SwapchainManager::shutdown() {
     renderPass = VK_NULL_HANDLE;
     swapchain = VK_NULL_HANDLE;
     swapchainImageFormat = VK_FORMAT_UNDEFINED;
+    extent = {};
     currentImageIndex = 0;
     swapchainImageCount = 0;
     device = VK_NULL_HANDLE;
