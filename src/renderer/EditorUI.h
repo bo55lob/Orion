@@ -330,8 +330,14 @@ public:
         y += 30;
         addButton(width, y, "LAYER " + std::to_string(scene.getSelectedCollisionLayerNumber()) + " NEXT",
             Action::CycleCollisionLayer);
-        addButton(width, y, scene.selectedCollidesWithLayerOne() ?
-            "LAYER 1 COLLISION ON" : "LAYER 1 COLLISION OFF", Action::ToggleLayerOneCollision);
+        addButton(width, y, "MASK TARGET " + std::to_string(collisionMaskTargetLayer) + " NEXT",
+            Action::CycleCollisionMaskTarget);
+        y += 30;
+        addButton(width, y, scene.selectedCollisionMaskIncludes(collisionMaskTargetLayer) ?
+            "MASK " + std::to_string(collisionMaskTargetLayer) + " ON" :
+            "MASK " + std::to_string(collisionMaskTargetLayer) + " OFF",
+            Action::ToggleCollisionMaskTarget);
+        addButton(width, y, "RESET MASK ALL", Action::ResetCollisionMask);
         y += 30;
         addButton(width, y, "SCALE DOWN", Action::ScaleDown);
         addButton(width, y, "SCALE UP", Action::ScaleUp);
@@ -366,7 +372,7 @@ private:
         ImportNextObj, ImportAllObj, ToggleSimulation, SpawnCube, SpawnSphere, SpawnCylinder, BuildCubeStack, BuildPillarPair, BuildArchway, BuildStairs, Duplicate, RenameSelected,
         SelectPrevious, SelectNext, DeleteSelected, ResetTransform, FocusSelected,
         MoveLeft, MoveRight, MoveForward, MoveBack, RotateLeft, RotateRight, RotateX, RotateZ, ToggleSpin, FrameScene, ResetCamera, ParentPreviousToSelected, UnparentSelected, SelectParent, SelectChild, SaveView1, LoadView1, SaveView2, LoadView2,
-        TogglePhysics, DropObject, LaunchObject, ResetPhysics, CycleCollisionLayer, ToggleLayerOneCollision, ToggleVisibility, ShowAllObjects,
+        TogglePhysics, DropObject, LaunchObject, ResetPhysics, CycleCollisionLayer, CycleCollisionMaskTarget, ToggleCollisionMaskTarget, ResetCollisionMask, ToggleVisibility, ShowAllObjects,
         ScaleDown, ScaleUp, CycleStepMode, SnapSelected, Undo, Redo, Save, Load, ResetScene, ToggleAnimation
     };
 
@@ -386,6 +392,7 @@ private:
     std::string status = "READY";
     std::vector<Button> buttons;
     int stepMode = 1; // 0=fine, 1=normal, 2=large
+    int collisionMaskTargetLayer = 1;
     bool renaming = false;
     std::string renameBuffer;
     std::array<Camera, 2> cameraBookmarks{};
@@ -730,15 +737,24 @@ private:
                 ? "COLLISION LAYER " + std::to_string(scene.getSelectedCollisionLayerNumber())
                 : "SELECT AN OBJECT FIRST");
             break;
-        case Action::ToggleLayerOneCollision:
+        case Action::CycleCollisionMaskTarget:
+            collisionMaskTargetLayer = collisionMaskTargetLayer % 8 + 1;
+            setStatus("COLLISION MASK TARGET LAYER " + std::to_string(collisionMaskTargetLayer));
+            break;
+        case Action::ToggleCollisionMaskTarget:
             if (scene.getSelectedIndex() == 0 || !scene.getSelectedObject()) {
                 setStatus("SELECT A NON-FLOOR OBJECT FIRST");
             } else {
                 history.record(scene);
-                setStatus(scene.toggleSelectedLayerOneCollision()
-                    ? "COLLISION WITH LAYER ONE ENABLED"
-                    : "COLLISION WITH LAYER ONE DISABLED");
+                setStatus(scene.toggleSelectedCollisionMask(collisionMaskTargetLayer)
+                    ? "MASK ENABLED FOR LAYER " + std::to_string(collisionMaskTargetLayer)
+                    : "MASK DISABLED FOR LAYER " + std::to_string(collisionMaskTargetLayer));
             }
+            break;
+        case Action::ResetCollisionMask:
+            history.record(scene);
+            setStatus(scene.resetSelectedCollisionMask()
+                ? "ALL COLLISION MASK LAYERS ENABLED" : "SELECT A NON-FLOOR OBJECT FIRST");
             break;
         case Action::ScaleDown: history.record(scene); scene.scaleSelected(-scaleStep); setStatus("SCALED DOWN"); break;
         case Action::ScaleUp: history.record(scene); scene.scaleSelected(scaleStep); setStatus("SCALED UP"); break;
