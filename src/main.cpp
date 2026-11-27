@@ -93,7 +93,7 @@ int main() {
 
     if (vertexShader == VK_NULL_HANDLE || fragmentShader == VK_NULL_HANDLE ||
         pipelineLayout == VK_NULL_HANDLE || graphicsPipeline == VK_NULL_HANDLE) {
-        std::cerr << "Failed to initialise the triangle graphics pipeline.\\n";
+        std::cerr << "Failed to initialise the triangle graphics pipeline.\n";
         resourceManager.shutdown();
         pipelineManager.shutdown();
         commandBufferPool.shutdown();
@@ -132,7 +132,7 @@ int main() {
     if (!syncCreationFailed) {
         for (VkSemaphore& semaphore : renderFinishedSemaphores) {
             if (vkCreateSemaphore(device.getDevice(), &semaphoreInfo, nullptr, &semaphore) != VK_SUCCESS) {
-                std::cerr << "Failed to create swapchain-image presentation semaphores.\\n";
+                std::cerr << "Failed to create swapchain-image presentation semaphores.\n";
                 syncCreationFailed = true;
                 break;
             }
@@ -203,7 +203,7 @@ int main() {
             pipelineLayout, vertexShader, fragmentShader, swapchainManager.getRenderPass(),
             swapchainManager.getExtent().width, swapchainManager.getExtent().height);
         if (graphicsPipeline == VK_NULL_HANDLE) {
-            std::cerr << "Graphics pipeline recreation failed.\\n";
+            std::cerr << "Graphics pipeline recreation failed.\n";
             return false;
         }
         imagesInFlight.assign(swapchainManager.getSwapchainImages().size(), VK_NULL_HANDLE);
@@ -221,7 +221,7 @@ int main() {
         for (VkSemaphore& semaphore : renderFinishedSemaphores) {
             if (vkCreateSemaphore(device.getDevice(), &presentationSemaphoreInfo,
                     nullptr, &semaphore) != VK_SUCCESS) {
-                std::cerr << "Failed to recreate swapchain-image presentation semaphores.\\n";
+                std::cerr << "Failed to recreate swapchain-image presentation semaphores.\n";
                 return false;
             }
         }
