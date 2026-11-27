@@ -12,11 +12,17 @@ bool WindowManager::initialize(uint32_t width, uint32_t height) {
     }
     sdlInitialized = true;
 
-    // A Vulkan surface can only be created for a window created with this flag.
+    // Enable native IME support for editor text fields when available.
+#ifdef SDL_HINT_IME_SHOW_UI
+    SDL_SetHint(SDL_HINT_IME_SHOW_UI, "1");
+#endif
+
+    // The primary window is the complete editor workspace and Vulkan surface.
     window = SDL_CreateWindow(
-        "Orion", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+        "Orion Engine", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
         static_cast<int>(width), static_cast<int>(height),
-        SDL_WINDOW_RESIZABLE | SDL_WINDOW_VULKAN);
+        SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_VULKAN);
+    if (window) SDL_SetWindowMinimumSize(window, 960, 640);
 
     if (!window) {
         std::cerr << "Window creation failed: " << SDL_GetError() << '\n';
