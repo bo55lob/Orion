@@ -4,6 +4,8 @@
 #include <cmath>
 #include <cstddef>
 #include <fstream>
+#include <filesystem>
+#include <system_error>
 #include <iomanip>
 #include <sstream>
 #include <string>
@@ -209,6 +211,14 @@ namespace SceneDiagnostics {
             if (object.mesh == MeshType::Imported && object.assetPath.empty())
                 issues.push_back("Imported object #" + std::to_string(i) +
                     " has no source asset path.");
+            if (object.mesh == MeshType::Imported && !object.assetPath.empty()) {
+                std::error_code assetError;
+                const bool assetExists = std::filesystem::is_regular_file(
+                    std::filesystem::path(object.assetPath), assetError);
+                if (assetError || !assetExists)
+                    issues.push_back("Imported object #" + std::to_string(i) +
+                        " references a missing or inaccessible asset: " + object.assetPath);
+            }
             if (object.name.empty())
                 issues.push_back("Object #" + std::to_string(i) + " has an empty name.");
             for (std::size_t j = 0; j < i; ++j) {
