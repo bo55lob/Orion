@@ -1,6 +1,8 @@
 #pragma once
-#include <vulkan/vulkan.h>
+
+#include <cstdint>
 #include <vector>
+#include <vulkan/vulkan.h>
 
 class SwapchainManager {
 public:
@@ -13,13 +15,15 @@ public:
     VkRenderPass getRenderPass() const;
     uint32_t getCurrentImageIndex() const;
     void shutdown();
+
 private:
-    VkSwapchainKHR swapchain;
+    VkDevice device = VK_NULL_HANDLE;
+    VkSwapchainKHR swapchain = VK_NULL_HANDLE;
     std::vector<VkImage> swapchainImages;
     std::vector<VkImageView> swapchainImageViews;
-    VkFormat swapchainImageFormat;
+    VkFormat swapchainImageFormat = VK_FORMAT_UNDEFINED;
     std::vector<VkFramebuffer> framebuffers;
-    VkRenderPass renderPass;
-    uint32_t currentImageIndex;
-    uint32_t swapchainImageCount;
+    VkRenderPass renderPass = VK_NULL_HANDLE;
+    uint32_t currentImageIndex = 0;
+    uint32_t swapchainImageCount = 0;
 };
