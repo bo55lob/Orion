@@ -1,6 +1,7 @@
 #pragma once
+
+#include <cstdint>
 #include <vulkan/vulkan.h>
-#include <vector>
 
 class VulkanDevice {
 public:
@@ -11,10 +12,11 @@ public:
     VkQueue getGraphicsQueue() const;
     uint32_t getGraphicsQueueFamilyIndex() const;
     void shutdown();
+
 private:
-    VkInstance instance;
-    VkPhysicalDevice physicalDevice;
-    VkDevice device;
-    VkQueue graphicsQueue;
-    uint32_t graphicsQueueFamilyIndex;
+    VkInstance instance = VK_NULL_HANDLE;
+    VkPhysicalDevice physicalDevice = VK_NULL_HANDLE;
+    VkDevice device = VK_NULL_HANDLE;
+    VkQueue graphicsQueue = VK_NULL_HANDLE;
+    uint32_t graphicsQueueFamilyIndex = UINT32_MAX;
 };
