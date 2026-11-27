@@ -158,9 +158,6 @@ public:
         y += 36;
         addButton(width, y, "DELETE OBJECT", Action::DeleteSelected);
         addButton(width, y, "RESET TRANSFORM", Action::ResetTransform);
-        y += 36;
-        addButton(width, y, "FOCUS SELECTED", Action::FocusSelected);
-        addButton(width, y, "DUPLICATE", Action::Duplicate);
         y += 22;
 
         section(width, y, "TRANSFORM");
