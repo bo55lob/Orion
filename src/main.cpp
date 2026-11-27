@@ -18,6 +18,7 @@
 #include "renderer/Camera.h"
 #include "renderer/Scene.h"
 #include "renderer/SceneTools.h"
+#include "renderer/ObjLoader.h"
 #include "renderer/EditorUI.h"
 #include "window/WindowManager.h"
 
@@ -200,6 +201,8 @@ int main() {
     uint32_t currentFrame = 0;
     Camera camera;
     Scene scene;
+    bool importedMeshLoaded = false;
+    std::string importedMeshPath;
     SceneHistory sceneHistory;
     EditorUI editorUI(scene, sceneHistory, camera);
     if (editorUI.isAvailable()) {
@@ -458,6 +461,30 @@ int main() {
                 default: break;
                 }
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
+                event.key.keysym.sym == SDLK_F6) {
+                if (importedMeshLoaded) {
+                    std::cout << "One imported OBJ asset is currently supported per run. Restart Orion to replace it.\\n";
+                } else {
+                    const std::string path = "assets/model.obj";
+                    ObjMeshData mesh = ObjLoader::load(path);
+                    if (!mesh.error.empty()) {
+                        std::cout << "OBJ import failed: " << mesh.error << "\\n";
+                    } else if (!bufferManager.createImportedBuffers(mesh.vertices, mesh.indices)) {
+                        std::cout << "OBJ parsed, but Vulkan GPU upload failed.\\n";
+                    } else {
+                        importedMeshLoaded = true;
+                        importedMeshPath = path;
+                        const Vec3 forward = camera.forward();
+                        const Vec3 position{camera.position.x + forward.x * 4.0f,
+                            camera.position.y + forward.y * 4.0f,
+                            camera.position.z + forward.z * 4.0f};
+                        sceneHistory.record(scene);
+                        scene.addImportedObject(path, position);
+                        std::cout << "Imported " << path << " (" << mesh.vertices.size()
+                            << " vertices, " << mesh.indices.size() / 3 << " triangles).\\n";
+                    }
+                }
+            } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 event.key.keysym.sym == SDLK_F5) {
                 std::cout << (scene.save("orion_scene.txt")
                     ? "Scene saved to orion_scene.txt.\n"
@@ -604,15 +631,20 @@ int main() {
             const bool isFloor = object.mesh == MeshType::Floor;
             const bool isSphere = object.mesh == MeshType::Sphere;
             const bool isCylinder = object.mesh == MeshType::Cylinder;
+            const bool isImported = object.mesh == MeshType::Imported;
+            if (isImported && (!importedMeshLoaded || object.assetPath != importedMeshPath)) continue;
             const VkBuffer vertexBuffer = isFloor ? bufferManager.getFloorVertexBuffer() :
                 (isSphere ? bufferManager.getSphereVertexBuffer() :
-                (isCylinder ? bufferManager.getCylinderVertexBuffer() : bufferManager.getVertexBuffer()));
+                (isCylinder ? bufferManager.getCylinderVertexBuffer() :
+                (isImported ? bufferManager.getImportedVertexBuffer() : bufferManager.getVertexBuffer())));
             const VkBuffer indexBuffer = isFloor ? bufferManager.getFloorIndexBuffer() :
                 (isSphere ? bufferManager.getSphereIndexBuffer() :
-                (isCylinder ? bufferManager.getCylinderIndexBuffer() : bufferManager.getIndexBuffer()));
+                (isCylinder ? bufferManager.getCylinderIndexBuffer() :
+                (isImported ? bufferManager.getImportedIndexBuffer() : bufferManager.getIndexBuffer())));
             const uint32_t indexCount = isFloor ? bufferManager.getFloorIndexCount() :
                 (isSphere ? bufferManager.getSphereIndexCount() :
-                (isCylinder ? bufferManager.getCylinderIndexCount() : bufferManager.getIndexCount()));
+                (isCylinder ? bufferManager.getCylinderIndexCount() :
+                (isImported ? bufferManager.getImportedIndexCount() : bufferManager.getIndexCount())));
             const VkDeviceSize vertexOffset = 0;
             vkCmdBindVertexBuffers(commandBuffer, 0, 1, &vertexBuffer, &vertexOffset);
             vkCmdBindIndexBuffer(commandBuffer, indexBuffer, 0, VK_INDEX_TYPE_UINT32);
