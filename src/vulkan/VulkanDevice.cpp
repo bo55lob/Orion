@@ -2,6 +2,7 @@
 
 #include <SDL_vulkan.h>
 
+#include <cstring>
 #include <iostream>
 #include <vector>
 
