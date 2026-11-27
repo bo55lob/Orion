@@ -13,6 +13,7 @@ Orion is an experimental C++17 Vulkan 3D engine and scene-editor project built w
 - Lightweight gravity, floor bounce, approximate axis-aligned object collisions, pause/single-step controls, and controls to drop, toss, or stop selected objects.
 - Runtime SPIR-V hot reload with stability detection and pipeline replacement after the Vulkan device is idle.
 - Live renderer diagnostics including CPU/GPU timing, draw calls, triangle count, visible objects, culled objects, and loaded assets.
+- Indexed OBJ imports that reuse vertices with matching position/normal indices, reducing duplicate GPU vertex data while preserving flat-shaded faces; bounded import sizes prevent oversized meshes.
 - Versioned scene files. The current loader reads scene format versions 1 through 5; version 5 stores imported asset paths.
 
 ## Build requirements
