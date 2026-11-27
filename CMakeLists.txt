@@ -72,7 +72,7 @@ target_compile_definitions(Orion PRIVATE
     SDL_MAIN_HANDLED
     ORION_SHADER_DIR="${ORION_SHADER_OUTPUT_DIR}"
 )
-target_link_libraries(Orion PRIVATE Vulkan::Vulkan ${ORION_SDL_TARGET})
+target_link_libraries(Orion PRIVATE Vulkan::Vulkan ${ORION_SDL_TARGET} imgui::imgui)
 
 if(MSVC)
     target_compile_options(Orion PRIVATE /W4 /permissive-)
