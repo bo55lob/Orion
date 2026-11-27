@@ -7,7 +7,7 @@ Orion is an experimental C++17 Vulkan 3D engine and scene-editor project built w
 - Vulkan instance/device setup, swapchain recreation, depth buffering, frame synchronization, and a real-time 3D viewport.
 - Indexed cube, floor, sphere, and cylinder meshes with vertex normals, directional lighting, procedural surface checkers, and a world-space editor grid.
 - First-person camera navigation, adjustable field of view, delta-time animation, and a frame-rate cap to avoid unnecessary GPU usage.
-- A separate clickable **Orion Editor** window with a selectable scene hierarchy, camera focus on the selected object, object creation/duplication/deletion, three-axis rotation, per-object spin toggling, camera focus, physics controls, undo/redo, and scene save/load.
+- A separate clickable **Orion Editor** window with a selectable scene hierarchy, camera focus on the selected object, object creation/duplication/deletion, three-axis rotation, per-object spin toggling, selected-object focus, automatic scene framing, camera reset, physics controls, undo/redo, and scene save/load.
 - Scene validation, object reports, and CSV export.
 - Lightweight gravity, floor bounce, approximate axis-aligned object collisions, and controls to drop or toss selected objects.
 - Versioned scene files. The loader supports scene format versions 1 and 2; version 2 stores physics state.
