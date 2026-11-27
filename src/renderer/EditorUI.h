@@ -62,6 +62,11 @@ public:
         importRequested = false;
         return requested;
     }
+    bool consumeImportAllRequest() {
+        const bool requested = importAllRequested;
+        importAllRequested = false;
+        return requested;
+    }
 
     void toggleVisibility() {
         if (!available) return;
@@ -220,11 +225,18 @@ public:
                 1, 171, 205, 222);
         }
 
+        const int importAllX = std::max(18, width - 282);
+        const bool importAllHover = mouseX >= importAllX && mouseX < importAllX + 124 &&
+            mouseY >= 72 && mouseY < 90;
+        fill(importAllX, 72, 124, 18, importAllHover ? 54 : 36,
+            importAllHover ? 105 : 45, importAllHover ? 145 : 58);
+        text(importAllX + 5, 78, "IMPORT ALL (F7)", 1, 235, 241, 248);
+        buttons.push_back({importAllX, 72, 124, 18, "IMPORT ALL (F7)", Action::ImportAllObj});
         const int importX = std::max(18, width - 148);
-        fill(importX, 72, 130, 18, mouseX >= importX && mouseX < importX + 130 &&
-            mouseY >= 72 && mouseY < 90 ? 54 : 36,
-            mouseX >= importX && mouseX < importX + 130 && mouseY >= 72 && mouseY < 90 ? 105 : 45,
-            mouseX >= importX && mouseX < importX + 130 && mouseY >= 72 && mouseY < 90 ? 145 : 58);
+        const bool importHover = mouseX >= importX && mouseX < importX + 130 &&
+            mouseY >= 72 && mouseY < 90;
+        fill(importX, 72, 130, 18, importHover ? 54 : 36,
+            importHover ? 105 : 45, importHover ? 145 : 58);
         text(importX + 5, 78, "IMPORT OBJ (F6)", 1, 235, 241, 248);
         buttons.push_back({importX, 72, 130, 18, "IMPORT OBJ (F6)", Action::ImportNextObj});
         const std::string renameLabel = renaming ? "ENTER SAVE / ESC CANCEL" : "RENAME SELECTED";
@@ -325,7 +337,7 @@ public:
 
 private:
     enum class Action {
-        ImportNextObj, SpawnCube, SpawnSphere, SpawnCylinder, BuildCubeStack, BuildPillarPair, BuildArchway, BuildStairs, Duplicate, RenameSelected,
+        ImportNextObj, ImportAllObj, SpawnCube, SpawnSphere, SpawnCylinder, BuildCubeStack, BuildPillarPair, BuildArchway, BuildStairs, Duplicate, RenameSelected,
         SelectPrevious, SelectNext, DeleteSelected, ResetTransform, FocusSelected,
         MoveLeft, MoveRight, MoveForward, MoveBack, RotateLeft, RotateRight, RotateX, RotateZ, ToggleSpin, FrameScene, ResetCamera, SaveView1, LoadView1, SaveView2, LoadView2,
         TogglePhysics, DropObject, LaunchObject, ResetPhysics, ToggleVisibility, ShowAllObjects,
@@ -344,6 +356,7 @@ private:
     int mouseX = -1, mouseY = -1;
     size_t hierarchyFirst = 0;
     bool importRequested = false;
+    bool importAllRequested = false;
     std::string status = "READY";
     std::vector<Button> buttons;
     int stepMode = 1; // 0=fine, 1=normal, 2=large
@@ -498,6 +511,10 @@ private:
         case Action::ImportNextObj:
             importRequested = true;
             setStatus("IMPORTING NEXT OBJ FROM ASSETS");
+            break;
+        case Action::ImportAllObj:
+            importAllRequested = true;
+            setStatus("IMPORTING ALL OBJ FILES");
             break;
         case Action::SpawnCube:
         case Action::SpawnSphere:
