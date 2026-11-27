@@ -945,7 +945,14 @@ public:
 
             const Vec3 half = collisionWorldHalfExtent(objectIndex);
             const float restingHeight = floorTop + half.y;
-            if (!objects.empty() &&
+            constexpr float floorHalfExtent = 12.0f; // Matches the rendered floor mesh.
+            const bool overlapsFloorX =
+                object.transform.position.x + half.x >= -floorHalfExtent &&
+                object.transform.position.x - half.x <= floorHalfExtent;
+            const bool overlapsFloorZ =
+                object.transform.position.z + half.z >= -floorHalfExtent &&
+                object.transform.position.z - half.z <= floorHalfExtent;
+            if (!objects.empty() && overlapsFloorX && overlapsFloorZ &&
                 object.transform.position.y <= restingHeight + 0.001f &&
                 collisionLayersAllow(object, objects[0])) {
                 const float penetration = std::max(0.0f, restingHeight - object.transform.position.y);
