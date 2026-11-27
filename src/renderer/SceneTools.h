@@ -229,7 +229,7 @@ namespace SceneDiagnostics {
                 std::size_t depth = 0;
                 while (ancestor >= 0 &&
                     static_cast<std::size_t>(ancestor) < objects.size() &&
-                    ++depth <= objects.size()) {
+                    ++depth <= 256) {
                     if (static_cast<std::size_t>(ancestor) == i) {
                         issues.push_back("Object #" + std::to_string(i) +
                             " is part of a parent cycle.");
