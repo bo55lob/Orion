@@ -111,6 +111,7 @@ int main() {
     if (vertexShader == VK_NULL_HANDLE || fragmentShader == VK_NULL_HANDLE ||
         pipelineLayout == VK_NULL_HANDLE || graphicsPipeline == VK_NULL_HANDLE) {
         std::cerr << "Failed to initialise the triangle graphics pipeline.\n";
+        bufferManager.shutdown();
         resourceManager.shutdown();
         pipelineManager.shutdown();
         commandBufferPool.shutdown();
@@ -416,6 +417,7 @@ int main() {
     for (VkSemaphore semaphore : imageAvailableSemaphores)
         if (semaphore != VK_NULL_HANDLE) vkDestroySemaphore(device.getDevice(), semaphore, nullptr);
 
+    bufferManager.shutdown();
     resourceManager.shutdown();
     pipelineManager.shutdown();
     commandBufferPool.shutdown();
