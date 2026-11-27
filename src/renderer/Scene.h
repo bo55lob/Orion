@@ -35,6 +35,9 @@ struct SceneObject {
     float restitution = 0.25f;
     float friction = 0.65f;
     float gravityScale = 1.0f;
+    uint32_t materialColor = 0;
+    float roughness = 0.55f;
+    float metallic = 0.0f;
 };
 
 class Scene {
@@ -223,6 +226,46 @@ public:
 
     float getSelectedGravityScale() const {
         return selectedIndex < objects.size() ? objects[selectedIndex].gravityScale : 1.0f;
+    }
+
+    static const char* materialColorName(uint32_t index) {
+        static constexpr const char* names[] = {
+            "WHITE", "SCARLET", "EMERALD", "AZURE",
+            "GOLD", "VIOLET", "CYAN", "CHARCOAL"
+        };
+        return index < 8 ? names[index] : "INVALID";
+    }
+
+    bool cycleSelectedMaterialColor() {
+        if (selectedIndex == 0 || selectedIndex >= objects.size()) return false;
+        objects[selectedIndex].materialColor =
+            (objects[selectedIndex].materialColor + 1u) % 8u;
+        return true;
+    }
+
+    bool adjustSelectedRoughness(float delta) {
+        if (selectedIndex == 0 || selectedIndex >= objects.size() ||
+            !std::isfinite(delta)) return false;
+        SceneObject& object = objects[selectedIndex];
+        object.roughness = std::clamp(object.roughness + delta, 0.05f, 1.0f);
+        return true;
+    }
+
+    bool adjustSelectedMetallic(float delta) {
+        if (selectedIndex == 0 || selectedIndex >= objects.size() ||
+            !std::isfinite(delta)) return false;
+        SceneObject& object = objects[selectedIndex];
+        object.metallic = std::clamp(object.metallic + delta, 0.0f, 1.0f);
+        return true;
+    }
+
+    bool resetSelectedMaterial() {
+        if (selectedIndex == 0 || selectedIndex >= objects.size()) return false;
+        SceneObject& object = objects[selectedIndex];
+        object.materialColor = 0;
+        object.roughness = 0.55f;
+        object.metallic = 0.0f;
+        return true;
     }
 
     bool adjustSelectedMass(float delta) {
@@ -747,7 +790,7 @@ public:
     bool save(const char* path) const {
         std::ofstream file(path, std::ios::trunc);
         if (!file) return false;
-        file << std::setprecision(9) << "ORION_SCENE 8\n" << objects.size() << '\n';
+        file << std::setprecision(9) << "ORION_SCENE 9\n" << objects.size() << '\n';
         for (const SceneObject& object : objects) {
             file << static_cast<int>(object.mesh) << ' '
                  << object.transform.position.x << ' ' << object.transform.position.y << ' ' << object.transform.position.z << ' '
@@ -760,7 +803,9 @@ public:
                  << object.parentIndex << ' ' << object.collisionLayer << ' '
                  << object.collisionMask << ' ' << object.mass << ' '
                  << object.restitution << ' ' << object.friction << ' '
-                 << object.gravityScale << '\n';
+                 << object.gravityScale << ' '
+                 << object.materialColor << ' ' << object.roughness << ' '
+                 << object.metallic << '\n';
         }
         return file.good();
     }
@@ -771,7 +816,7 @@ public:
         unsigned int version = 0;
         size_t count = 0;
         if (!(file >> signature >> version) || signature != "ORION_SCENE" ||
-            (version < 1 || version > 8) ||
+            (version < 1 || version > 9) ||
             !(file >> count) || count == 0 || count > 10000) return false;
 
         std::vector<SceneObject> loaded;
@@ -806,6 +851,14 @@ public:
             if (version >= 8 &&
                 !(file >> object.mass >> object.restitution >> object.friction >>
                   object.gravityScale)) return false;
+            if (version >= 9 &&
+                !(file >> object.materialColor >> object.roughness >> object.metallic))
+                return false;
+            if (object.materialColor >= 8u ||
+                !std::isfinite(object.roughness) || object.roughness < 0.05f ||
+                object.roughness > 1.0f ||
+                !std::isfinite(object.metallic) || object.metallic < 0.0f ||
+                object.metallic > 1.0f) return false;
             if (!std::isfinite(object.mass) || object.mass < 0.05f || object.mass > 1000.0f ||
                 !std::isfinite(object.restitution) || object.restitution < 0.0f ||
                 object.restitution > 1.0f ||
