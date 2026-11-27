@@ -48,6 +48,12 @@ public:
 
     bool isAvailable() const { return available; }
 
+    void toggleVisibility() {
+        if (!available) return;
+        if (SDL_GetWindowFlags(window) & SDL_WINDOW_HIDDEN) SDL_ShowWindow(window);
+        else SDL_HideWindow(window);
+    }
+
     // Returns true when the event belongs to the editor window and should not
     // be interpreted as input for the Vulkan viewport.
     bool handleEvent(const SDL_Event& event) {
@@ -316,8 +322,10 @@ private:
         case Action::SelectPrevious:
             if (scene.getObjectCount() > 1) {
                 const size_t current = scene.getSelectedIndex();
-                for (size_t i = 1; i < scene.getObjectCount(); ++i) scene.selectNext();
-                const size_t steps = current > 1 ? current - 1 : scene.getObjectCount() - 1;
+                const size_t target = current <= 1 ? scene.getObjectCount() - 1 : current - 1;
+                const size_t steps = target < current
+                    ? current - target
+                    : (scene.getObjectCount() - current) + (target - 1);
                 for (size_t i = 0; i < steps; ++i) scene.selectNext();
                 setStatus("SELECTION CHANGED");
             }
