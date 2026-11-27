@@ -159,8 +159,17 @@ namespace SceneDiagnostics {
     inline Bounds boundsOf(const Scene& scene, std::size_t index) {
         const SceneObject& object = scene.getObjects()[index];
         const Vec3 half = estimateLocalHalfExtent(object.mesh);
-        const Vec3 scale = absVec(scene.worldScale(index));
-        const Vec3 extent{half.x * scale.x, half.y * scale.y, half.z * scale.z};
+        const Mat4 world = scene.worldMatrix(index);
+        // Transform the local box by the full world basis. Column lengths alone
+        // under-estimate bounds when rotated children inherit non-uniform scale.
+        const Vec3 extent{
+            std::abs(world.values[0]) * half.x + std::abs(world.values[4]) * half.y +
+                std::abs(world.values[8]) * half.z,
+            std::abs(world.values[1]) * half.x + std::abs(world.values[5]) * half.y +
+                std::abs(world.values[9]) * half.z,
+            std::abs(world.values[2]) * half.x + std::abs(world.values[6]) * half.y +
+                std::abs(world.values[10]) * half.z
+        };
         const Vec3 p = scene.worldPosition(index);
         return {{p.x - extent.x, p.y - extent.y, p.z - extent.z},
                 {p.x + extent.x, p.y + extent.y, p.z + extent.z}, true};
@@ -379,7 +388,7 @@ namespace SceneDiagnostics {
         const float safeThreshold = std::max(threshold, 0.0f);
         const auto& objects = scene.getObjects();
         for (std::size_t i = 0; i < objects.size(); ++i) {
-            const Vec3 scale = absVec(objects[i].transform.scale);
+            const Vec3 scale = absVec(scene.worldScale(i));
             if (std::max({scale.x, scale.y, scale.z}) >= safeThreshold)
                 results.push_back(i);
         }
@@ -392,7 +401,7 @@ namespace SceneDiagnostics {
         const float radiusSquared = safeRadius * safeRadius;
         const auto& objects = scene.getObjects();
         for (std::size_t i = 0; i < objects.size(); ++i) {
-            const Vec3 p = objects[i].transform.position;
+            const Vec3 p = scene.worldPosition(i);
             if (p.x * p.x + p.y * p.y + p.z * p.z > radiusSquared)
                 results.push_back(i);
         }
@@ -424,14 +433,14 @@ namespace SceneDiagnostics {
     inline std::string buildReport(const Scene& scene) {
         std::ostringstream out;
         const Bounds bounds = sceneBounds(scene);
-        std::size_t cubes = 0, spheres = 0, cylinders = 0, floors = 0, animated = 0;
+        std::size_t cubes = 0, spheres = 0, cylinders = 0, floors = 0, imported = 0, animated = 0;
         for (const SceneObject& object : scene.getObjects()) {
             switch (object.mesh) {
             case MeshType::Cube: ++cubes; break;
             case MeshType::Sphere: ++spheres; break;
             case MeshType::Cylinder: ++cylinders; break;
             case MeshType::Floor: ++floors; break;
-            case MeshType::Imported: ++cubes; break;
+            case MeshType::Imported: ++imported; break;
             }
             if (isAnimated(object)) ++animated;
         }
@@ -441,7 +450,8 @@ namespace SceneDiagnostics {
             << " | Selected: #" << scene.getSelectedIndex() << '\n'
             << "Animation: " << (scene.isAnimationEnabled() ? "running" : "paused") << '\n'
             << "Mesh inventory: " << cubes << " cubes, " << spheres << " spheres, "
-            << cylinders << " cylinders, " << floors << " floors\n"
+            << cylinders << " cylinders, " << floors << " floors, "
+            << imported << " imported meshes\n"
             << "Objects with spin: " << animated << '\n'
             << "Physics broadphase candidates: " << scene.getPhysicsBroadphaseCandidates() << '\n'
             << "Physics narrow-phase tests: " << scene.getPhysicsNarrowPhaseTests() << '\n'
