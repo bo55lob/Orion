@@ -71,22 +71,17 @@ VkShaderModule RenderPipelineManager::compileAndLoadShader(
 
 VkPipelineLayout RenderPipelineManager::createPipelineLayout(
     const std::vector<VkDescriptorSetLayout>& descriptorSetLayouts,
-    uint32_t pushConstantRangeCount) {
+    const VkPushConstantRange* pushConstantRange) {
     if (device == VK_NULL_HANDLE) {
         std::cerr << "Cannot create a pipeline layout before initialization.\n";
         return VK_NULL_HANDLE;
     }
-    // This API currently accepts only the count, not the actual range
-    // descriptions. Refuse unsupported requests instead of silently ignoring them.
-    if (pushConstantRangeCount != 0) {
-        std::cerr << "Push-constant ranges need explicit descriptions; none are configured yet.\n";
-        return VK_NULL_HANDLE;
-    }
-
     VkPipelineLayoutCreateInfo layoutInfo{};
     layoutInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
     layoutInfo.setLayoutCount = static_cast<uint32_t>(descriptorSetLayouts.size());
     layoutInfo.pSetLayouts = descriptorSetLayouts.empty() ? nullptr : descriptorSetLayouts.data();
+    layoutInfo.pushConstantRangeCount = pushConstantRange == nullptr ? 0u : 1u;
+    layoutInfo.pPushConstantRanges = pushConstantRange;
 
     VkPipelineLayout newLayout = VK_NULL_HANDLE;
     const VkResult result = vkCreatePipelineLayout(device, &layoutInfo, nullptr, &newLayout);
@@ -132,7 +127,7 @@ VkPipeline RenderPipelineManager::createRenderPipeline(
     VkVertexInputAttributeDescription vertexAttributes[2]{};
     vertexAttributes[0].location = 0;
     vertexAttributes[0].binding = 0;
-    vertexAttributes[0].format = VK_FORMAT_R32G32_SFLOAT;
+    vertexAttributes[0].format = VK_FORMAT_R32G32B32_SFLOAT;
     vertexAttributes[0].offset = static_cast<uint32_t>(offsetof(Vertex, position));
     vertexAttributes[1].location = 1;
     vertexAttributes[1].binding = 0;
