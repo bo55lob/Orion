@@ -35,6 +35,15 @@ public:
         pitch = std::clamp(pitch, -maxPitch, maxPitch);
     }
 
+    void focusOn(Vec3 target, float distance = 5.0f) {
+        const Vec3 direction = forward();
+        position = {
+            target.x - direction.x * distance,
+            target.y - direction.y * distance,
+            target.z - direction.z * distance
+        };
+    }
+
     void move(Vec3 direction, float deltaSeconds) {
         position.x += direction.x * movementSpeed * deltaSeconds;
         position.y += direction.y * movementSpeed * deltaSeconds;
