@@ -811,6 +811,7 @@ public:
             });
         }
 
+        std::vector<std::pair<std::size_t, std::size_t>> candidatePairs;
         for (std::size_t orderA = 0; hasDynamicObjects && orderA < sweepOrder.size(); ++orderA) {
             const std::size_t firstIndex = sweepOrder[orderA];
             const SceneObject& first = objects[firstIndex];
@@ -821,57 +822,67 @@ public:
                 const float secondMinX = second.transform.position.x - collisionHalfExtent(second).x;
                 if (secondMinX > firstMaxX) break;
                 if (!first.physicsEnabled && !second.physicsEnabled) continue;
-
+                candidatePairs.emplace_back(firstIndex, secondIndex);
                 ++physicsBroadphaseCandidates;
-                std::size_t aIndex = firstIndex;
-                std::size_t bIndex = secondIndex;
-                if (first.physicsEnabled && second.physicsEnabled) {
-                    aIndex = std::min(firstIndex, secondIndex);
-                    bIndex = std::max(firstIndex, secondIndex);
-                } else if (!first.physicsEnabled) {
-                    aIndex = secondIndex;
-                    bIndex = firstIndex;
-                }
-                SceneObject& a = objects[aIndex];
-                SceneObject& b = objects[bIndex];
-                if (!collisionLayersAllow(a, b)) continue;
-                ++physicsNarrowPhaseTests;
+            }
+        }
 
-                const Vec3 halfA = collisionHalfExtent(a);
-                const Vec3 halfB = collisionHalfExtent(b);
-                const Vec3 delta{
-                    a.transform.position.x - b.transform.position.x,
-                    a.transform.position.y - b.transform.position.y,
-                    a.transform.position.z - b.transform.position.z
-                };
-                const float overlapX = halfA.x + halfB.x - std::abs(delta.x);
-                const float overlapY = halfA.y + halfB.y - std::abs(delta.y);
-                const float overlapZ = halfA.z + halfB.z - std::abs(delta.z);
-                if (overlapX <= 0.0f || overlapY <= 0.0f || overlapZ <= 0.0f) continue;
-                ++physicsResolvedCollisions;
+        // Resolve only after the sweep has collected its candidates. Contact
+        // correction can move objects, so it must not mutate the bounds used
+        // to decide which pairs belong to the current broadphase pass.
+        for (const auto& candidate : candidatePairs) {
+            const std::size_t firstIndex = candidate.first;
+            const std::size_t secondIndex = candidate.second;
+            const SceneObject& first = objects[firstIndex];
+            const SceneObject& second = objects[secondIndex];
+            std::size_t aIndex = firstIndex;
+            std::size_t bIndex = secondIndex;
+            if (first.physicsEnabled && second.physicsEnabled) {
+                aIndex = std::min(firstIndex, secondIndex);
+                bIndex = std::max(firstIndex, secondIndex);
+            } else if (!first.physicsEnabled) {
+                aIndex = secondIndex;
+                bIndex = firstIndex;
+            }
+            SceneObject& a = objects[aIndex];
+            SceneObject& b = objects[bIndex];
+            if (!collisionLayersAllow(a, b)) continue;
+            ++physicsNarrowPhaseTests;
 
-                const bool bDynamic = b.physicsEnabled;
-                if (overlapY <= overlapX && overlapY <= overlapZ) {
-                    const float sign = delta.y >= 0.0f ? 1.0f : -1.0f;
-                    a.transform.position.y += sign * overlapY * (bDynamic ? 0.5f : 1.0f);
-                    if (bDynamic) b.transform.position.y -= sign * overlapY * 0.5f;
-                    if (a.velocity.y * sign < 0.0f)
-                        a.velocity.y = std::abs(a.velocity.y) * 0.45f * sign;
-                    if (bDynamic && b.velocity.y * sign > 0.0f)
-                        b.velocity.y = -std::abs(b.velocity.y) * 0.45f * sign;
-                } else if (overlapX <= overlapZ) {
-                    const float sign = delta.x >= 0.0f ? 1.0f : -1.0f;
-                    a.transform.position.x += sign * overlapX * (bDynamic ? 0.5f : 1.0f);
-                    if (bDynamic) b.transform.position.x -= sign * overlapX * 0.5f;
-                    if (a.velocity.x * sign < 0.0f) a.velocity.x = std::abs(a.velocity.x) * 0.45f * sign;
-                    if (bDynamic && b.velocity.x * sign > 0.0f) b.velocity.x = -std::abs(b.velocity.x) * 0.45f * sign;
-                } else {
-                    const float sign = delta.z >= 0.0f ? 1.0f : -1.0f;
-                    a.transform.position.z += sign * overlapZ * (bDynamic ? 0.5f : 1.0f);
-                    if (bDynamic) b.transform.position.z -= sign * overlapZ * 0.5f;
-                    if (a.velocity.z * sign < 0.0f) a.velocity.z = std::abs(a.velocity.z) * 0.45f * sign;
-                    if (bDynamic && b.velocity.z * sign > 0.0f) b.velocity.z = -std::abs(b.velocity.z) * 0.45f * sign;
-                }
+            const Vec3 halfA = collisionHalfExtent(a);
+            const Vec3 halfB = collisionHalfExtent(b);
+            const Vec3 delta{
+                a.transform.position.x - b.transform.position.x,
+                a.transform.position.y - b.transform.position.y,
+                a.transform.position.z - b.transform.position.z
+            };
+            const float overlapX = halfA.x + halfB.x - std::abs(delta.x);
+            const float overlapY = halfA.y + halfB.y - std::abs(delta.y);
+            const float overlapZ = halfA.z + halfB.z - std::abs(delta.z);
+            if (overlapX <= 0.0f || overlapY <= 0.0f || overlapZ <= 0.0f) continue;
+            ++physicsResolvedCollisions;
+
+            const bool bDynamic = b.physicsEnabled;
+            if (overlapY <= overlapX && overlapY <= overlapZ) {
+                const float sign = delta.y >= 0.0f ? 1.0f : -1.0f;
+                a.transform.position.y += sign * overlapY * (bDynamic ? 0.5f : 1.0f);
+                if (bDynamic) b.transform.position.y -= sign * overlapY * 0.5f;
+                if (a.velocity.y * sign < 0.0f)
+                    a.velocity.y = std::abs(a.velocity.y) * 0.45f * sign;
+                if (bDynamic && b.velocity.y * sign > 0.0f)
+                    b.velocity.y = -std::abs(b.velocity.y) * 0.45f * sign;
+            } else if (overlapX <= overlapZ) {
+                const float sign = delta.x >= 0.0f ? 1.0f : -1.0f;
+                a.transform.position.x += sign * overlapX * (bDynamic ? 0.5f : 1.0f);
+                if (bDynamic) b.transform.position.x -= sign * overlapX * 0.5f;
+                if (a.velocity.x * sign < 0.0f) a.velocity.x = std::abs(a.velocity.x) * 0.45f * sign;
+                if (bDynamic && b.velocity.x * sign > 0.0f) b.velocity.x = -std::abs(b.velocity.x) * 0.45f * sign;
+            } else {
+                const float sign = delta.z >= 0.0f ? 1.0f : -1.0f;
+                a.transform.position.z += sign * overlapZ * (bDynamic ? 0.5f : 1.0f);
+                if (bDynamic) b.transform.position.z -= sign * overlapZ * 0.5f;
+                if (a.velocity.z * sign < 0.0f) a.velocity.z = std::abs(a.velocity.z) * 0.45f * sign;
+                if (bDynamic && b.velocity.z * sign > 0.0f) b.velocity.z = -std::abs(b.velocity.z) * 0.45f * sign;
             }
         }
     }
