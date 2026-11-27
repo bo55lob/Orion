@@ -30,6 +30,7 @@ add_executable(Orion
 )
 
 target_include_directories(Orion PRIVATE src)
+target_compile_definitions(Orion PRIVATE SDL_MAIN_HANDLED)
 target_link_libraries(Orion PRIVATE Vulkan::Vulkan ${ORION_SDL_TARGET})
 
 if(MSVC)
