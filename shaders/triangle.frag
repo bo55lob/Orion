@@ -28,8 +28,7 @@ void main() {
     vec3 normal = normalize(worldNormal);
     vec3 lightDirection = normalize(vec3(-0.45, 0.85, 0.55));
 
-    bool isFloor = vertexColor.r < 0.23 && vertexColor.g < 0.31 &&
-                   vertexColor.b < 0.36 && normal.y > 0.98;
+    bool isFloor = materialProperties.w > 0.5;
     vec3 litColor;
     if (isFloor) {
         float diffuse = max(dot(normal, lightDirection), 0.0);
