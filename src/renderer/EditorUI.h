@@ -427,7 +427,7 @@ private:
         const Vec3 right = camera.right();
         const Vec3 anchor{
             camera.position.x + forward.x * 4.0f,
-            -0.45f,
+            -0.83f,
             camera.position.z + forward.z * 4.0f
         };
         auto at = [&](float x, float y, float z) {
@@ -440,20 +440,20 @@ private:
         history.record(scene);
         if (action == Action::BuildCubeStack) {
             for (int i = 0; i < 4; ++i)
-                scene.addObject(MeshType::Cube, at(0.0f, 0.45f + i * 0.9f, 0.0f), {0.42f, 0.42f, 0.42f});
+                scene.addObject(MeshType::Cube, at(0.0f, 0.21f + i * 0.42f, 0.0f), {0.42f, 0.42f, 0.42f});
             setStatus("FOUR-CUBE STACK CREATED");
         } else if (action == Action::BuildPillarPair) {
-            scene.addObject(MeshType::Cylinder, at(-0.8f, 0.35f, 0.0f), {0.28f, 1.0f, 0.28f});
-            scene.addObject(MeshType::Cylinder, at(0.8f, 0.35f, 0.0f), {0.28f, 1.0f, 0.28f});
+            scene.addObject(MeshType::Cylinder, at(-0.8f, 0.5f, 0.0f), {0.28f, 1.0f, 0.28f});
+            scene.addObject(MeshType::Cylinder, at(0.8f, 0.5f, 0.0f), {0.28f, 1.0f, 0.28f});
             setStatus("PILLAR PAIR CREATED");
         } else if (action == Action::BuildArchway) {
             scene.addObject(MeshType::Cube, at(-0.8f, 0.45f, 0.0f), {0.25f, 0.9f, 0.3f});
             scene.addObject(MeshType::Cube, at(0.8f, 0.45f, 0.0f), {0.25f, 0.9f, 0.3f});
-            scene.addObject(MeshType::Cube, at(0.0f, 1.35f, 0.0f), {1.05f, 0.22f, 0.32f});
+            scene.addObject(MeshType::Cube, at(0.0f, 1.91f, 0.0f), {1.05f, 0.22f, 0.32f});
             setStatus("ARCHWAY CREATED");
         } else {
             for (int i = 0; i < 5; ++i)
-                scene.addObject(MeshType::Cube, at(0.0f, 0.22f + i * 0.42f, -i * 0.68f), {0.65f, 0.22f, 0.42f});
+                scene.addObject(MeshType::Cube, at(0.0f, 0.11f + i * 0.22f, -i * 0.68f), {0.65f, 0.22f, 0.42f});
             setStatus("FIVE-STEP STAIRCASE CREATED");
         }
     }
