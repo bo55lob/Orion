@@ -1122,19 +1122,56 @@ int main() {
         vkCmdBeginRenderPass(commandBuffer, &renderPassInfo, VK_SUBPASS_CONTENTS_INLINE);
         vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, graphicsPipeline);
 
+        const VkExtent2D swapchainExtent = swapchainManager.getExtent();
+        const EditorUI::ViewportRect sceneViewport = editorUI.getViewportRect();
+        float renderX = 0.0f;
+        float renderY = 0.0f;
+        float renderRight = static_cast<float>(swapchainExtent.width);
+        float renderBottom = static_cast<float>(swapchainExtent.height);
+        if (editorUI.isVisible() && sceneViewport.valid) {
+            renderX = sceneViewport.x * sceneViewport.framebufferScaleX;
+            renderY = sceneViewport.y * sceneViewport.framebufferScaleY;
+            renderRight = (sceneViewport.x + sceneViewport.width) *
+                sceneViewport.framebufferScaleX;
+            renderBottom = (sceneViewport.y + sceneViewport.height) *
+                sceneViewport.framebufferScaleY;
+            renderX = std::clamp(renderX, 0.0f, static_cast<float>(swapchainExtent.width));
+            renderY = std::clamp(renderY, 0.0f, static_cast<float>(swapchainExtent.height));
+            renderRight = std::clamp(renderRight, renderX, static_cast<float>(swapchainExtent.width));
+            renderBottom = std::clamp(renderBottom, renderY, static_cast<float>(swapchainExtent.height));
+        }
+        float renderWidth = renderRight - renderX;
+        float renderHeight = renderBottom - renderY;
+        if (renderWidth < 1.0f || renderHeight < 1.0f) {
+            renderX = renderY = 0.0f;
+            renderWidth = static_cast<float>(swapchainExtent.width);
+            renderHeight = static_cast<float>(swapchainExtent.height);
+            renderRight = renderWidth;
+            renderBottom = renderHeight;
+        }
+
         VkViewport viewport{};
-        viewport.width = static_cast<float>(swapchainManager.getExtent().width);
-        viewport.height = static_cast<float>(swapchainManager.getExtent().height);
+        viewport.x = renderX;
+        viewport.y = renderY;
+        viewport.width = renderWidth;
+        viewport.height = renderHeight;
         viewport.minDepth = 0.0f;
         viewport.maxDepth = 1.0f;
         vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
 
+        const int32_t scissorLeft = static_cast<int32_t>(std::floor(renderX));
+        const int32_t scissorTop = static_cast<int32_t>(std::floor(renderY));
+        const int32_t scissorRight = static_cast<int32_t>(std::ceil(renderRight));
+        const int32_t scissorBottom = static_cast<int32_t>(std::ceil(renderBottom));
         VkRect2D scissor{};
-        scissor.extent = swapchainManager.getExtent();
+        scissor.offset = {scissorLeft, scissorTop};
+        scissor.extent = {
+            static_cast<uint32_t>(std::max(0, scissorRight - scissorLeft)),
+            static_cast<uint32_t>(std::max(0, scissorBottom - scissorTop))
+        };
         vkCmdSetScissor(commandBuffer, 0, 1, &scissor);
 
-        const float aspect = static_cast<float>(swapchainManager.getExtent().width) /
-            static_cast<float>(swapchainManager.getExtent().height);
+        const float aspect = renderWidth / renderHeight;
         const Mat4 view = camera.viewMatrix();
         constexpr float degreesToRadians = 0.017453292519943295f;
         const Mat4 projection = Mat4::perspective(
