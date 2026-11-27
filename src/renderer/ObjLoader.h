@@ -8,6 +8,8 @@
 #include <sstream>
 #include <string>
 #include <vector>
+#include <unordered_map>
+#include <functional>
 
 #include "renderer/Vertex.h"
 
@@ -49,6 +51,27 @@ public:
         };
 
         struct FaceIndex { int position = -1; int normal = -1; };
+        struct VertexKey {
+            int position = -1;
+            int normal = -1;
+            size_t flatFace = 0;
+            bool operator==(const VertexKey& other) const noexcept {
+                return position == other.position && normal == other.normal &&
+                    flatFace == other.flatFace;
+            }
+        };
+        struct VertexKeyHash {
+            size_t operator()(const VertexKey& key) const noexcept {
+                size_t hash = std::hash<int>{}(key.position);
+                hash ^= std::hash<int>{}(key.normal) + 0x9e3779b9u + (hash << 6) + (hash >> 2);
+                hash ^= std::hash<size_t>{}(key.flatFace) + 0x9e3779b9u + (hash << 6) + (hash >> 2);
+                return hash;
+            }
+        };
+        std::unordered_map<VertexKey, uint32_t, VertexKeyHash> vertexLookup;
+        size_t triangleSerial = 0;
+        constexpr size_t maximumVertices = 3000000;
+        constexpr size_t maximumIndices = 9000000;
         while (std::getline(file, line)) {
             ++lineNumber;
             std::istringstream stream(line);
@@ -98,6 +121,7 @@ public:
                     return mesh;
                 }
                 for (size_t tri = 1; tri + 1 < face.size(); ++tri) {
+                    const size_t currentTriangle = ++triangleSerial;
                     const FaceIndex triIndices[] = {face[0], face[tri], face[tri + 1]};
                     const auto& a = positions[triIndices[0].position];
                     const auto& b = positions[triIndices[1].position];
@@ -110,11 +134,35 @@ public:
                     if (length < 1e-8f) { mesh.error = "Degenerate triangle at line " + std::to_string(lineNumber); return mesh; }
                     for (float& value : normal) value /= length;
                     for (const FaceIndex& idx : triIndices) {
+                        if (mesh.indices.size() >= maximumIndices) {
+                            mesh.vertices.clear();
+                            mesh.indices.clear();
+                            mesh.error = "OBJ exceeds Orion's 3-million-triangle import limit.";
+                            return mesh;
+                        }
+                        const VertexKey key{
+                            idx.position, idx.normal,
+                            idx.normal >= 0 ? 0 : currentTriangle
+                        };
+                        const auto existing = vertexLookup.find(key);
+                        if (existing != vertexLookup.end()) {
+                            mesh.indices.push_back(existing->second);
+                            continue;
+                        }
+                        if (mesh.vertices.size() >= maximumVertices) {
+                            mesh.vertices.clear();
+                            mesh.indices.clear();
+                            mesh.error = "OBJ exceeds Orion's 3-million-vertex import limit.";
+                            return mesh;
+                        }
                         const auto& p = positions[idx.position];
-                        const std::array<float, 3> n = idx.normal >= 0 ? normals[idx.normal] : std::array<float,3>{normal[0],normal[1],normal[2]};
+                        const std::array<float, 3> n = idx.normal >= 0 ? normals[idx.normal] :
+                            std::array<float, 3>{normal[0], normal[1], normal[2]};
+                        const uint32_t vertexIndex = static_cast<uint32_t>(mesh.vertices.size());
                         mesh.vertices.push_back({{p[0],p[1],p[2]},
                             {0.72f,0.78f,0.88f},{n[0],n[1],n[2]}});
-                        mesh.indices.push_back(static_cast<uint32_t>(mesh.indices.size()));
+                        vertexLookup.emplace(key, vertexIndex);
+                        mesh.indices.push_back(vertexIndex);
                     }
                 }
             }
