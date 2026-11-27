@@ -32,7 +32,12 @@ public:
         };
     }
 
+    void setAnimationEnabled(bool enabled) { animationEnabled = enabled; }
+
+    bool isAnimationEnabled() const { return animationEnabled; }
+
     void update(float deltaSeconds) {
+        if (!animationEnabled) return;
         for (SceneObject& object : objects) {
             object.transform.rotation.x += object.rotationSpeed.x * deltaSeconds;
             object.transform.rotation.y += object.rotationSpeed.y * deltaSeconds;
@@ -44,4 +49,5 @@ public:
 
 private:
     std::vector<SceneObject> objects;
+    bool animationEnabled = true;
 };
