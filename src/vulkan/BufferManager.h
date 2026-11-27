@@ -12,6 +12,7 @@ public:
     bool createCubeBuffers();
     bool createFloorBuffers();
     bool createSphereBuffers();
+    bool createCylinderBuffers();
     VkBuffer getVertexBuffer() const;
     VkBuffer getIndexBuffer() const;
     uint32_t getIndexCount() const;
@@ -21,6 +22,9 @@ public:
     VkBuffer getSphereVertexBuffer() const;
     VkBuffer getSphereIndexBuffer() const;
     uint32_t getSphereIndexCount() const;
+    VkBuffer getCylinderVertexBuffer() const;
+    VkBuffer getCylinderIndexBuffer() const;
+    uint32_t getCylinderIndexCount() const;
     void shutdown();
 
 private:
@@ -50,4 +54,9 @@ private:
     VkBuffer sphereIndexBuffer = VK_NULL_HANDLE;
     VkDeviceMemory sphereIndexMemory = VK_NULL_HANDLE;
     uint32_t sphereIndexCount = 0;
+    VkBuffer cylinderVertexBuffer = VK_NULL_HANDLE;
+    VkDeviceMemory cylinderVertexMemory = VK_NULL_HANDLE;
+    VkBuffer cylinderIndexBuffer = VK_NULL_HANDLE;
+    VkDeviceMemory cylinderIndexMemory = VK_NULL_HANDLE;
+    uint32_t cylinderIndexCount = 0;
 };
