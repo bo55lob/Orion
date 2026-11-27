@@ -17,6 +17,7 @@
 #include "renderer/Transform.h"
 #include "renderer/Camera.h"
 #include "renderer/Scene.h"
+#include "renderer/SceneTools.h"
 #include "window/WindowManager.h"
 
 namespace {
@@ -198,12 +199,13 @@ int main() {
     uint32_t currentFrame = 0;
     Camera camera;
     Scene scene;
+    SceneHistory sceneHistory;
     float fieldOfViewDegrees = 45.0f;
     Uint64 previousFrameTime = SDL_GetTicks64();
     Uint64 titleUpdateTime = previousFrameTime;
     uint32_t titleFrameCount = 0;
 
-    std::cout << "Controls: WASD move, right mouse look, wheel FOV, 1/2/3 spawn, Backspace delete last, Delete remove selected, Ctrl+D duplicate selected, Tab select object, arrows move selected, PageUp/PageDown move vertically, Q/E rotate, +/- scale, F5 save scene, F9 load scene, F1 reset scene, P pause, Shift sprint, R reset camera, Escape releases mouse or exits.\n";
+    std::cout << "Controls: WASD move, right mouse look, wheel FOV, 1/2/3 spawn, Backspace delete last, Delete remove selected, Ctrl+D duplicate selected, Tab select object, arrows move selected, PageUp/PageDown move vertically, Q/E rotate, +/- scale, F5 save scene, F9 load scene, F1 reset scene, Ctrl+Z undo, Ctrl+Y redo, F2 scene report, T reset selected transform, G toggle selected spin, P pause, Shift sprint, R reset camera, Escape releases mouse or exits.\n";
 
     auto recreateSwapchain = [&]() -> bool {
         int width = 0;
@@ -334,6 +336,33 @@ int main() {
                               << scene.getObjectCount() << '\n';
                 else
                     std::cout << "Cannot duplicate the floor or exceed the scene object limit.\n";
+            } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
+                event.key.keysym.sym == SDLK_z && (event.key.keysym.mod & KMOD_CTRL)) {
+                if (sceneHistory.undo(scene))
+                    std::cout << "Undo complete. Objects: " << scene.getObjectCount() << '\n';
+                else
+                    std::cout << "Nothing to undo.\n";
+            } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
+                event.key.keysym.sym == SDLK_y && (event.key.keysym.mod & KMOD_CTRL)) {
+                if (sceneHistory.redo(scene))
+                    std::cout << "Redo complete. Objects: " << scene.getObjectCount() << '\n';
+                else
+                    std::cout << "Nothing to redo.\n";
+            } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
+                event.key.keysym.sym == SDLK_F2) {
+                std::cout << SceneDiagnostics::buildReport(scene);
+            } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
+                event.key.keysym.sym == SDLK_t) {
+                sceneHistory.record(scene);
+                scene.resetSelectedTransform();
+                std::cout << "Selected object's transform reset.\n";
+            } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
+                event.key.keysym.sym == SDLK_g) {
+                sceneHistory.record(scene);
+                scene.toggleSelectedAnimation();
+                std::cout << "Selected object spin "
+                          << (scene.getSelectedObject() && SceneDiagnostics::isAnimated(*scene.getSelectedObject())
+                              ? "enabled.\n" : "disabled.\n");
             } else if (event.type == SDL_MOUSEWHEEL) {
                 fieldOfViewDegrees = std::clamp(
                     fieldOfViewDegrees - static_cast<float>(event.wheel.y) * 3.0f,
