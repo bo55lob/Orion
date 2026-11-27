@@ -256,6 +256,7 @@ public:
     size_t getPhysicsBroadphaseCandidates() const { return physicsBroadphaseCandidates; }
     size_t getPhysicsNarrowPhaseTests() const { return physicsNarrowPhaseTests; }
     size_t getPhysicsResolvedCollisions() const { return physicsResolvedCollisions; }
+    size_t getPhysicsSubstepsThisUpdate() const { return physicsSubstepsThisUpdate; }
 
     int getParentIndex(size_t index) const {
         return index < objects.size() ? objects[index].parentIndex : -1;
@@ -839,11 +840,16 @@ public:
     void update(float deltaSeconds) {
         constexpr float fixedDelta = 1.0f / 60.0f;
         constexpr int maximumSubsteps = 4;
+        physicsBroadphaseCandidates = 0;
+        physicsNarrowPhaseTests = 0;
+        physicsResolvedCollisions = 0;
+        physicsSubstepsThisUpdate = 0;
 
         if (simulationPaused) {
             if (!singleStepRequested) return;
             singleStepRequested = false;
             simulateStep(fixedDelta);
+            physicsSubstepsThisUpdate = 1;
             simulationAccumulator = 0.0f;
             return;
         }
@@ -856,6 +862,7 @@ public:
             simulationAccumulator -= fixedDelta;
             ++steps;
         }
+        physicsSubstepsThisUpdate = static_cast<std::size_t>(steps);
         // Drop excess whole steps after a severe hitch rather than allowing
         // an ever-growing backlog to make the simulation run in slow motion.
         if (steps == maximumSubsteps && simulationAccumulator >= fixedDelta)
@@ -897,9 +904,6 @@ public:
         }
 
         // Sweep-and-prune broadphase over X-axis intervals.
-        physicsBroadphaseCandidates = 0;
-        physicsNarrowPhaseTests = 0;
-        physicsResolvedCollisions = 0;
         std::vector<std::size_t> sweepOrder;
         sweepOrder.reserve(objects.size() > 1 ? objects.size() - 1 : 0);
         bool hasDynamicObjects = false;
@@ -1105,6 +1109,7 @@ private:
     size_t physicsBroadphaseCandidates = 0;
     size_t physicsNarrowPhaseTests = 0;
     size_t physicsResolvedCollisions = 0;
+    size_t physicsSubstepsThisUpdate = 0;
     float simulationAccumulator = 0.0f;
     bool animationEnabled = true;
     bool simulationPaused = false;
