@@ -158,7 +158,7 @@ int main() {
     const std::vector<VkCommandBuffer> commandBuffers = commandBufferPool.getAllCommandBuffers();
     std::vector<VkFence> imagesInFlight(swapchainManager.getSwapchainImages().size(), VK_NULL_HANDLE);
     std::cout << "Vulkan surface and swapchain initialised.\n";
-    std::cout << "Orion is rendering a clear-colour frame. Close the window to exit.\n";
+    std::cout << "Orion is rendering a Vulkan triangle. Close the window to exit.\n";
 
     bool running = true;
     bool framebufferResized = false;
