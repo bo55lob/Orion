@@ -98,6 +98,7 @@ private:
 
     std::array<char, 64> nameBuffer{};
     std::array<char, 96> hierarchySearch{};
+    std::array<char, 128> consoleFilter{};
     std::string nameBufferOriginal;
     size_t nameBufferSelection = static_cast<size_t>(-1);
     std::string status = "READY";
