@@ -186,6 +186,24 @@ public:
         return true;
     }
 
+    bool selectParentOfSelected() {
+        if (selectedIndex == 0 || selectedIndex >= objects.size() ||
+            objects[selectedIndex].parentIndex < 0) return false;
+        selectIndex(static_cast<size_t>(objects[selectedIndex].parentIndex));
+        return true;
+    }
+
+    bool selectFirstChildOfSelected() {
+        if (selectedIndex >= objects.size()) return false;
+        for (size_t i = 1; i < objects.size(); ++i) {
+            if (objects[i].parentIndex == static_cast<int>(selectedIndex)) {
+                selectIndex(i);
+                return true;
+            }
+        }
+        return false;
+    }
+
     Mat4 worldMatrix(size_t index) const {
         if (index >= objects.size()) return Mat4::identity();
         const Mat4 local = objects[index].transform.modelMatrix();
@@ -521,7 +539,8 @@ public:
     }
 
     bool dropSelectedObject() {
-        if (selectedIndex == 0 || selectedIndex >= objects.size()) return false;
+        if (selectedIndex == 0 || selectedIndex >= objects.size() ||
+            objects[selectedIndex].parentIndex >= 0) return false;
         SceneObject& object = objects[selectedIndex];
         object.transform.position.y += 2.5f;
         object.velocity = {0.0f, 0.0f, 0.0f};
@@ -530,7 +549,8 @@ public:
     }
 
     bool launchSelectedObject() {
-        if (selectedIndex == 0 || selectedIndex >= objects.size()) return false;
+        if (selectedIndex == 0 || selectedIndex >= objects.size() ||
+            objects[selectedIndex].parentIndex >= 0) return false;
         SceneObject& object = objects[selectedIndex];
         object.physicsEnabled = true;
         object.velocity = {0.0f, 5.5f, -2.5f};
