@@ -148,8 +148,8 @@ namespace SceneDiagnostics {
     inline Vec3 estimateLocalHalfExtent(MeshType mesh) {
         switch (mesh) {
         case MeshType::Floor: return {12.0f, 0.02f, 12.0f};
-        case MeshType::Sphere: return {1.0f, 1.0f, 1.0f};
-        case MeshType::Cylinder: return {1.0f, 1.0f, 1.0f};
+        case MeshType::Sphere: return {0.5f, 0.5f, 0.5f};
+        case MeshType::Cylinder: return {0.5f, 0.5f, 0.5f};
         case MeshType::Cube: return {0.5f, 0.5f, 0.5f};
         case MeshType::Imported: return {1.0f, 1.0f, 1.0f};
         default: return {0.5f, 0.5f, 0.5f};
@@ -238,6 +238,9 @@ namespace SceneDiagnostics {
             if (object.mesh == MeshType::Floor && i != 0)
                 issues.push_back("Floor mesh found at non-protected index #" +
                     std::to_string(i) + ".");
+            if (object.physicsEnabled && scene.hasChildren(i))
+                issues.push_back("Dynamic object #" + std::to_string(i) +
+                    " has children; detach them before enabling independent physics.");
             if (object.mesh == MeshType::Imported && object.assetPath.empty())
                 issues.push_back("Imported object #" + std::to_string(i) +
                     " has no source asset path.");
