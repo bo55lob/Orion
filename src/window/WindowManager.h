@@ -1,7 +1,7 @@
 #pragma once
 
 #include <cstdint>
-#include <SDL2/SDL.h>
+#include <SDL.h>
 
 class WindowManager {
 public:
@@ -11,10 +11,6 @@ public:
     void shutdown();
 
 private:
-<<<<<<< Updated upstream
     SDL_Window* window = nullptr;
     bool sdlInitialized = false;
-=======
-    SDL_Window* window;
->>>>>>> Stashed changes
 };
