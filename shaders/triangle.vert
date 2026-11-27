@@ -17,6 +17,6 @@ void main() {
     vec4 worldPosition4 = transform.model * vec4(inPosition, 1.0);
     gl_Position = transform.mvp * vec4(inPosition, 1.0);
     vertexColor = inColor;
-    worldNormal = normalize(mat3(transform.model) * inNormal);
+    worldNormal = normalize(transpose(inverse(mat3(transform.model))) * inNormal);
     worldPosition = worldPosition4.xyz;
 }
