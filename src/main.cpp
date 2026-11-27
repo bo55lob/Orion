@@ -532,6 +532,10 @@ int main() {
             if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 event.key.keysym.sym == SDLK_F10) {
                 editorUI.toggleVisibility();
+                if (mouseCaptured) {
+                    SDL_SetRelativeMouseMode(SDL_FALSE);
+                    mouseCaptured = false;
+                }
                 continue;
             }
             if (event.type == SDL_QUIT ||
