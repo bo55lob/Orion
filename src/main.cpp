@@ -205,7 +205,7 @@ int main() {
     Uint64 titleUpdateTime = previousFrameTime;
     uint32_t titleFrameCount = 0;
 
-    std::cout << "Controls: WASD move, right mouse look, wheel FOV, 1/2/3 spawn, Backspace delete last, Delete remove selected, Ctrl+D duplicate selected, Tab select object, arrows move selected, PageUp/PageDown move vertically, Q/E rotate, +/- scale, F5 save scene, F9 load scene, F1 reset scene, Ctrl+Z undo, Ctrl+Y redo, F2 scene report, T reset selected transform, G toggle selected spin, P pause, Shift sprint, R reset camera, Escape releases mouse or exits.\n";
+    std::cout << "Controls: WASD move, right mouse look, wheel FOV, 1/2/3 spawn, Backspace delete last, Delete remove selected, Ctrl+D duplicate selected, Tab select object, arrows move selected, PageUp/PageDown move vertically, Q/E rotate, +/- scale, F5 save scene, F9 load scene, F1 reset scene, Ctrl+Z undo, Ctrl+Y redo, F2 scene report, F3 export CSV, F4 write diagnostics, T reset selected transform, G toggle selected spin, P pause, Shift sprint, R reset camera, Escape releases mouse or exits.\n";
 
     auto recreateSwapchain = [&]() -> bool {
         int width = 0;
@@ -355,6 +355,17 @@ int main() {
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 event.key.keysym.sym == SDLK_F2) {
                 std::cout << SceneDiagnostics::buildReport(scene);
+            } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
+                event.key.keysym.sym == SDLK_F3) {
+                std::cout << (SceneDiagnostics::writeObjectCsv(scene, "orion_scene_objects.csv")
+                    ? "Exported scene objects to orion_scene_objects.csv.\\n"
+                    : "Failed to export scene CSV.\\n");
+            } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
+                event.key.keysym.sym == SDLK_F4) {
+                std::cout << (SceneDiagnostics::writeReport(scene, "orion_scene_report.txt")
+                    ? "Saved diagnostics to orion_scene_report.txt.\\n"
+                    : "Failed to write scene report.\\n");
+                std::cout << SceneDiagnostics::qualitySummary(scene);
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 event.key.keysym.sym == SDLK_t) {
                 sceneHistory.record(scene);
