@@ -316,6 +316,9 @@ int main() {
 
     std::cout << "Use the clickable Orion Editor window for scene creation, selection, transforms, history, and save/load.\n"
               << "F6 imports next OBJ, F7 imports all OBJ files. F11 pauses/resumes simulation; F12 advances one frame while paused. F5 saves, F9 loads scene and restores its OBJ assets.\n"
+              << "F8 isolates the selected object. Ctrl+Shift+H inverts object visibility. Home grounds the selected object.\n"
+              << "Ctrl+Shift+X/Y/Z aligns the selected object to the matching world origin axis. Ctrl+Shift+R resets rotation; Ctrl+Shift+S resets scale.\n"
+              << "Ctrl+Shift+M mirrors across world X; Ctrl+Shift+N mirrors across world Z. Ctrl+Shift+T rotates 90 degrees. Ctrl+Shift+D creates a four-copy row.\n"
               << "F10 shows/hides the editor. Viewport navigation: WASD, right mouse to look, wheel to change FOV, Shift to sprint, R to reset camera, Escape to release mouse or exit.\n";
 
     auto recreateSwapchain = [&]() -> bool {
@@ -479,7 +482,8 @@ int main() {
                 else
                     std::cout << "Select a non-floor object before deleting.\n";
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
-                event.key.keysym.sym == SDLK_d && (event.key.keysym.mod & KMOD_CTRL)) {
+                event.key.keysym.sym == SDLK_d && (event.key.keysym.mod & KMOD_CTRL) &&
+                !(event.key.keysym.mod & KMOD_SHIFT)) {
                 sceneHistory.record(scene);
                 if (scene.duplicateSelected())
                     std::cout << "Duplicated object; the copy is now selected. Scene objects: "
@@ -498,6 +502,73 @@ int main() {
                     std::cout << "Redo complete. Objects: " << scene.getObjectCount() << '\n';
                 else
                     std::cout << "Nothing to redo.\n";
+            } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
+                event.key.keysym.sym == SDLK_F8) {
+                sceneHistory.record(scene);
+                std::cout << (scene.isolateSelected()
+                    ? "Isolated selected object. F8 again will not restore visibility; use Show All.\n"
+                    : "Select a non-floor object to isolate.\n");
+                editorUI.draw();
+            } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
+                (event.key.keysym.mod & KMOD_CTRL) && (event.key.keysym.mod & KMOD_SHIFT) &&
+                event.key.keysym.sym == SDLK_h) {
+                sceneHistory.record(scene);
+                scene.invertObjectVisibility();
+                std::cout << "Inverted visibility of all non-floor objects.\n";
+                editorUI.draw();
+            } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
+                event.key.keysym.sym == SDLK_HOME) {
+                sceneHistory.record(scene);
+                std::cout << (scene.groundSelected()
+                    ? "Selected object placed on the ground.\n" : "Select a non-floor object first.\n");
+                editorUI.draw();
+            } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
+                (event.key.keysym.mod & KMOD_CTRL) && (event.key.keysym.mod & KMOD_SHIFT) &&
+                (event.key.keysym.sym == SDLK_x || event.key.keysym.sym == SDLK_y ||
+                 event.key.keysym.sym == SDLK_z)) {
+                sceneHistory.record(scene);
+                bool changed = false;
+                if (event.key.keysym.sym == SDLK_x) changed = scene.alignSelectedToOriginX();
+                else if (event.key.keysym.sym == SDLK_y) changed = scene.alignSelectedToOriginY();
+                else changed = scene.alignSelectedToOriginZ();
+                std::cout << (changed ? "Selected object aligned to world origin axis.\n"
+                                      : "Select a non-floor object first.\n");
+                editorUI.draw();
+            } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
+                (event.key.keysym.mod & KMOD_CTRL) && (event.key.keysym.mod & KMOD_SHIFT) &&
+                (event.key.keysym.sym == SDLK_r || event.key.keysym.sym == SDLK_s)) {
+                sceneHistory.record(scene);
+                const bool changed = event.key.keysym.sym == SDLK_r
+                    ? scene.resetSelectedRotation() : scene.resetSelectedScale();
+                std::cout << (changed ? (event.key.keysym.sym == SDLK_r
+                    ? "Selected rotation reset.\n" : "Selected scale reset.\n")
+                    : "Select a non-floor object first.\n");
+                editorUI.draw();
+            } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
+                (event.key.keysym.mod & KMOD_CTRL) && (event.key.keysym.mod & KMOD_SHIFT) &&
+                (event.key.keysym.sym == SDLK_m || event.key.keysym.sym == SDLK_n)) {
+                sceneHistory.record(scene);
+                const bool changed = event.key.keysym.sym == SDLK_m
+                    ? scene.mirrorSelectedAcrossX() : scene.mirrorSelectedAcrossZ();
+                std::cout << (changed ? (event.key.keysym.sym == SDLK_m
+                    ? "Selected object mirrored across world X.\n" : "Selected object mirrored across world Z.\n")
+                    : "Select a non-floor object first.\n");
+                editorUI.draw();
+            } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
+                (event.key.keysym.mod & KMOD_CTRL) && (event.key.keysym.mod & KMOD_SHIFT) &&
+                event.key.keysym.sym == SDLK_t) {
+                sceneHistory.record(scene);
+                std::cout << (scene.rotateSelectedQuarterTurn()
+                    ? "Selected object rotated 90 degrees around Y.\n" : "Select a non-floor object first.\n");
+                editorUI.draw();
+            } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
+                (event.key.keysym.mod & KMOD_CTRL) && (event.key.keysym.mod & KMOD_SHIFT) &&
+                event.key.keysym.sym == SDLK_d) {
+                sceneHistory.record(scene);
+                const size_t created = scene.createSelectedArray(4, {1.5f, 0.0f, 0.0f});
+                std::cout << (created > 0 ? "Created " + std::to_string(created) +
+                    " copies in a linear X-axis array.\n" : "Could not create array; select an object and check the object limit.\n");
+                editorUI.draw();
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 event.key.keysym.sym == SDLK_F2) {
                 std::cout << SceneDiagnostics::buildReport(scene);
