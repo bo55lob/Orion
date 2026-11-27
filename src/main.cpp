@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <iostream>
@@ -109,7 +110,7 @@ int main() {
     VkPushConstantRange transformRange{};
     transformRange.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
     transformRange.offset = 0;
-    transformRange.size = sizeof(float) * 16;
+    transformRange.size = sizeof(float) * 32;
     const VkPipelineLayout pipelineLayout = pipelineManager.createPipelineLayout({}, &transformRange);
     VkPipeline graphicsPipeline = pipelineManager.createRenderPipeline(
         pipelineLayout, vertexShader, fragmentShader, swapchainManager.getRenderPass(),
@@ -368,9 +369,13 @@ int main() {
             {{ 1.35f, 0.0f, 0.0f}, {-elapsedSeconds * 0.45f, elapsedSeconds * 0.5f, 0.0f}, {0.72f, 0.72f, 0.72f}}
         }};
         for (const Transform& transform : transforms) {
-            const Mat4 mvp = projection * view * transform.modelMatrix();
+            const Mat4 model = transform.modelMatrix();
+            const Mat4 mvp = projection * view * model;
+            std::array<float, 32> pushData{};
+            std::copy(mvp.values.begin(), mvp.values.end(), pushData.begin());
+            std::copy(model.values.begin(), model.values.end(), pushData.begin() + 16);
             vkCmdPushConstants(commandBuffer, pipelineLayout, VK_SHADER_STAGE_VERTEX_BIT,
-                0, sizeof(float) * 16, mvp.values.data());
+                0, static_cast<uint32_t>(sizeof(pushData)), pushData.data());
             vkCmdDrawIndexed(commandBuffer, bufferManager.getIndexCount(), 1, 0, 0, 0);
         }
         vkCmdEndRenderPass(commandBuffer);
