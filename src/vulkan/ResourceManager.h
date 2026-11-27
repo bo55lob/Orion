@@ -1,6 +1,8 @@
 #pragma once
-#include <vulkan/vulkan.h>
+
+#include <cstdint>
 #include <vector>
+#include <vulkan/vulkan.h>
 
 class ResourceManager {
 public:
@@ -12,7 +14,9 @@ public:
         VkFormat format,
         VkSampleCountFlagBits samples);
     void shutdown();
+
 private:
-    VkDescriptorPool descriptorPool;
+    VkDevice device = VK_NULL_HANDLE;
+    VkDescriptorPool descriptorPool = VK_NULL_HANDLE;
     std::vector<VkImageView> textures;
 };
