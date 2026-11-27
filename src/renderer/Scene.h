@@ -263,15 +263,62 @@ public:
             object.velocity.y -= gravity * dt;
             object.transform.position.y += object.velocity.y * dt;
 
-            float halfHeight = 0.5f;
-            if (object.mesh == MeshType::Sphere || object.mesh == MeshType::Cylinder)
-                halfHeight = 1.0f;
-            halfHeight *= object.transform.scale.y;
-            const float restingHeight = floorTop + halfHeight;
+            const Vec3 half = collisionHalfExtent(object);
+            const float restingHeight = floorTop + half.y;
             if (object.transform.position.y < restingHeight) {
                 object.transform.position.y = restingHeight;
                 object.velocity.y = std::abs(object.velocity.y) * restitution;
                 if (object.velocity.y < 0.65f) object.velocity.y = 0.0f;
+            }
+        }
+
+        // AABB collision response: simulated objects collide with static scene
+        // geometry and with one another. Resolve the smallest penetration axis
+        // to avoid objects remaining interpenetrating after a frame.
+        for (std::size_t i = 1; i < objects.size(); ++i) {
+            SceneObject& a = objects[i];
+            if (!a.physicsEnabled) continue;
+            for (std::size_t j = 1; j < objects.size(); ++j) {
+                if (i == j) continue;
+                SceneObject& b = objects[j];
+                if (b.physicsEnabled && j < i) continue;
+
+                const Vec3 halfA = collisionHalfExtent(a);
+                const Vec3 halfB = collisionHalfExtent(b);
+                const Vec3 delta{
+                    a.transform.position.x - b.transform.position.x,
+                    a.transform.position.y - b.transform.position.y,
+                    a.transform.position.z - b.transform.position.z
+                };
+                const float overlapX = halfA.x + halfB.x - std::abs(delta.x);
+                const float overlapY = halfA.y + halfB.y - std::abs(delta.y);
+                const float overlapZ = halfA.z + halfB.z - std::abs(delta.z);
+                if (overlapX <= 0.0f || overlapY <= 0.0f || overlapZ <= 0.0f) continue;
+
+                const bool bDynamic = b.physicsEnabled;
+                const float totalWeight = bDynamic ? 2.0f : 1.0f;
+                if (overlapY <= overlapX && overlapY <= overlapZ) {
+                    const float sign = delta.y >= 0.0f ? 1.0f : -1.0f;
+                    a.transform.position.y += sign * overlapY * (bDynamic ? 0.5f : 1.0f);
+                    if (bDynamic) b.transform.position.y -= sign * overlapY * 0.5f;
+                    if (a.velocity.y * sign < 0.0f)
+                        a.velocity.y = std::abs(a.velocity.y) * 0.45f * sign;
+                    if (bDynamic && b.velocity.y * sign > 0.0f)
+                        b.velocity.y = -std::abs(b.velocity.y) * 0.45f * sign;
+                } else if (overlapX <= overlapZ) {
+                    const float sign = delta.x >= 0.0f ? 1.0f : -1.0f;
+                    a.transform.position.x += sign * overlapX * (bDynamic ? 0.5f : 1.0f);
+                    if (bDynamic) b.transform.position.x -= sign * overlapX * 0.5f;
+                    if (a.velocity.x * sign < 0.0f) a.velocity.x = std::abs(a.velocity.x) * 0.45f * sign;
+                    if (bDynamic && b.velocity.x * sign > 0.0f) b.velocity.x = -std::abs(b.velocity.x) * 0.45f * sign;
+                } else {
+                    const float sign = delta.z >= 0.0f ? 1.0f : -1.0f;
+                    a.transform.position.z += sign * overlapZ * (bDynamic ? 0.5f : 1.0f);
+                    if (bDynamic) b.transform.position.z -= sign * overlapZ * 0.5f;
+                    if (a.velocity.z * sign < 0.0f) a.velocity.z = std::abs(a.velocity.z) * 0.45f * sign;
+                    if (bDynamic && b.velocity.z * sign > 0.0f) b.velocity.z = -std::abs(b.velocity.z) * 0.45f * sign;
+                }
+                (void)totalWeight;
             }
         }
     }
@@ -279,6 +326,15 @@ public:
     const std::vector<SceneObject>& getObjects() const { return objects; }
 
 private:
+    static Vec3 collisionHalfExtent(const SceneObject& object) {
+        const float base = object.mesh == MeshType::Cube ? 0.5f : 1.0f;
+        return {
+            base * object.transform.scale.x,
+            base * object.transform.scale.y,
+            base * object.transform.scale.z
+        };
+    }
+
     std::vector<SceneObject> objects;
     size_t selectedIndex = 1;
     bool animationEnabled = true;
