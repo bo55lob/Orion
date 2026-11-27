@@ -64,13 +64,10 @@ bool SwapchainManager::initialize(VkDevice logicalDevice,
         return false;
     }
 
-    VkPresentModeKHR presentMode = VK_PRESENT_MODE_FIFO_KHR;
-    for (const auto mode : presentModes) {
-        if (mode == VK_PRESENT_MODE_MAILBOX_KHR) {
-            presentMode = mode;
-            break;
-        }
-    }
+    // FIFO is the portable vsync mode. Prefer it over MAILBOX so the
+    // presentation queue follows the display refresh instead of replacing
+    // queued frames as quickly as the application can submit them.
+    const VkPresentModeKHR presentMode = VK_PRESENT_MODE_FIFO_KHR;
 
     if (capabilities.currentExtent.width != std::numeric_limits<uint32_t>::max()) {
         extent = capabilities.currentExtent;
