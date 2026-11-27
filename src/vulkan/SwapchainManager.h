@@ -31,9 +31,9 @@ private:
     std::vector<VkFramebuffer> framebuffers;
     VkRenderPass renderPass = VK_NULL_HANDLE;
     VkFormat depthFormat = VK_FORMAT_UNDEFINED;
-    VkImage depthImage = VK_NULL_HANDLE;
-    VkDeviceMemory depthImageMemory = VK_NULL_HANDLE;
-    VkImageView depthImageView = VK_NULL_HANDLE;
+    std::vector<VkImage> depthImages;
+    std::vector<VkDeviceMemory> depthImageMemories;
+    std::vector<VkImageView> depthImageViews;
     uint32_t currentImageIndex = 0;
     uint32_t swapchainImageCount = 0;
 };
