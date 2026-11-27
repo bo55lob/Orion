@@ -187,29 +187,50 @@ bool BufferManager::createDeviceLocalBuffer(const void* data, VkDeviceSize size,
 
 bool BufferManager::createCubeBuffers() {
     if (device == VK_NULL_HANDLE || vertexBuffer != VK_NULL_HANDLE || indexBuffer != VK_NULL_HANDLE) {
-        std::cerr << "BufferManager is not ready for triangle buffer creation.\n";
+        std::cerr << "BufferManager is not ready for cube buffer creation.\\n";
         return false;
     }
 
-    // Eight shared corners and indexed triangles form a cube. Per-corner
-    // colours make its faces and rotation easy to distinguish while testing 3D.
-    constexpr std::array<Vertex, 8> vertices{{
-        {{-0.5f, -0.5f, -0.5f}, {1.0f, 0.25f, 0.20f}},
-        {{ 0.5f, -0.5f, -0.5f}, {1.0f, 0.65f, 0.20f}},
-        {{ 0.5f,  0.5f, -0.5f}, {0.95f, 0.9f, 0.25f}},
-        {{-0.5f,  0.5f, -0.5f}, {0.3f, 1.0f, 0.4f}},
-        {{-0.5f, -0.5f,  0.5f}, {0.2f, 0.75f, 1.0f}},
-        {{ 0.5f, -0.5f,  0.5f}, {0.25f, 0.4f, 1.0f}},
-        {{ 0.5f,  0.5f,  0.5f}, {0.75f, 0.3f, 1.0f}},
-        {{-0.5f,  0.5f,  0.5f}, {1.0f, 0.3f, 0.7f}}
+    // Four independent vertices per face preserve hard edges in the normals.
+    constexpr std::array<Vertex, 24> vertices{{
+        // Back (-Z)
+        {{-0.5f,-0.5f,-0.5f},{0.95f,0.30f,0.22f},{0,0,-1}},
+        {{ 0.5f,-0.5f,-0.5f},{0.95f,0.30f,0.22f},{0,0,-1}},
+        {{ 0.5f, 0.5f,-0.5f},{0.95f,0.30f,0.22f},{0,0,-1}},
+        {{-0.5f, 0.5f,-0.5f},{0.95f,0.30f,0.22f},{0,0,-1}},
+        // Front (+Z)
+        {{-0.5f,-0.5f, 0.5f},{0.25f,0.72f,1.00f},{0,0,1}},
+        {{ 0.5f,-0.5f, 0.5f},{0.25f,0.72f,1.00f},{0,0,1}},
+        {{ 0.5f, 0.5f, 0.5f},{0.25f,0.72f,1.00f},{0,0,1}},
+        {{-0.5f, 0.5f, 0.5f},{0.25f,0.72f,1.00f},{0,0,1}},
+        // Bottom (-Y)
+        {{-0.5f,-0.5f,-0.5f},{0.95f,0.62f,0.20f},{0,-1,0}},
+        {{ 0.5f,-0.5f,-0.5f},{0.95f,0.62f,0.20f},{0,-1,0}},
+        {{ 0.5f,-0.5f, 0.5f},{0.95f,0.62f,0.20f},{0,-1,0}},
+        {{-0.5f,-0.5f, 0.5f},{0.95f,0.62f,0.20f},{0,-1,0}},
+        // Top (+Y)
+        {{-0.5f, 0.5f,-0.5f},{0.35f,0.95f,0.48f},{0,1,0}},
+        {{ 0.5f, 0.5f,-0.5f},{0.35f,0.95f,0.48f},{0,1,0}},
+        {{ 0.5f, 0.5f, 0.5f},{0.35f,0.95f,0.48f},{0,1,0}},
+        {{-0.5f, 0.5f, 0.5f},{0.35f,0.95f,0.48f},{0,1,0}},
+        // Left (-X)
+        {{-0.5f,-0.5f,-0.5f},{0.72f,0.35f,0.95f},{-1,0,0}},
+        {{-0.5f,-0.5f, 0.5f},{0.72f,0.35f,0.95f},{-1,0,0}},
+        {{-0.5f, 0.5f, 0.5f},{0.72f,0.35f,0.95f},{-1,0,0}},
+        {{-0.5f, 0.5f,-0.5f},{0.72f,0.35f,0.95f},{-1,0,0}},
+        // Right (+X)
+        {{ 0.5f,-0.5f,-0.5f},{0.98f,0.82f,0.28f},{1,0,0}},
+        {{ 0.5f,-0.5f, 0.5f},{0.98f,0.82f,0.28f},{1,0,0}},
+        {{ 0.5f, 0.5f, 0.5f},{0.98f,0.82f,0.28f},{1,0,0}},
+        {{ 0.5f, 0.5f,-0.5f},{0.98f,0.82f,0.28f},{1,0,0}}
     }};
     constexpr std::array<uint32_t, 36> indices{{
-        0, 2, 1, 0, 3, 2, // back
-        4, 5, 6, 4, 6, 7, // front
-        0, 1, 5, 0, 5, 4, // bottom
-        3, 7, 6, 3, 6, 2, // top
-        0, 4, 7, 0, 7, 3, // left
-        1, 2, 6, 1, 6, 5  // right
+        0,1,2, 0,2,3,
+        4,5,6, 4,6,7,
+        8,9,10, 8,10,11,
+        12,13,14, 12,14,15,
+        16,17,18, 16,18,19,
+        20,21,22, 20,22,23
     }};
 
     if (!createDeviceLocalBuffer(vertices.data(), sizeof(vertices),
