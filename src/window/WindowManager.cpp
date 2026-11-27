@@ -1,27 +1,28 @@
 #include "window/WindowManager.h"
+
 #include <iostream>
 
-WindowManager::WindowManager() : window(nullptr) {}
+WindowManager::WindowManager() = default;
 
 bool WindowManager::initialize(uint32_t width, uint32_t height) {
-    // Initialize SDL
-    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS) < 0) {
-        std::cerr << "SDL initialization failed: " << SDL_GetError() << std::endl;
+    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS) != 0) {
+        std::cerr << "SDL initialization failed: " << SDL_GetError() << '\n';
         return false;
     }
+    sdlInitialized = true;
 
-    // Create window
     window = SDL_CreateWindow(
-        "Vulkan Engine",
+        "Orion",
         SDL_WINDOWPOS_CENTERED,
         SDL_WINDOWPOS_CENTERED,
-        width,
-        height,
-        SDL_WINDOW_RESIZABLE
+        static_cast<int>(width),
+        static_cast<int>(height),
+        SDL_WINDOW_RESIZABLE | SDL_WINDOW_VULKAN
     );
 
     if (!window) {
-        std::cerr << "Window creation failed: " << SDL_GetError() << std::endl;
+        std::cerr << "Window creation failed: " << SDL_GetError() << '\n';
+        shutdown();
         return false;
     }
 
@@ -37,5 +38,8 @@ void WindowManager::shutdown() {
         SDL_DestroyWindow(window);
         window = nullptr;
     }
-    SDL_Quit();
+    if (sdlInitialized) {
+        SDL_Quit();
+        sdlInitialized = false;
+    }
 }
