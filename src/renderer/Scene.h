@@ -784,7 +784,7 @@ public:
             if (version >= 8 &&
                 !(file >> object.mass >> object.restitution >> object.friction >>
                   object.gravityScale)) return false;
-            if (!std::isfinite(object.mass) || object.mass <= 0.0f ||
+            if (!std::isfinite(object.mass) || object.mass < 0.05f || object.mass > 1000.0f ||
                 !std::isfinite(object.restitution) || object.restitution < 0.0f ||
                 object.restitution > 1.0f ||
                 !std::isfinite(object.friction) || object.friction < 0.0f ||
@@ -843,6 +843,10 @@ public:
         previousSelectedIndex = 0;
         simulationAccumulator = 0.0f;
         singleStepRequested = false;
+        physicsBroadphaseCandidates = 0;
+        physicsNarrowPhaseTests = 0;
+        physicsResolvedCollisions = 0;
+        physicsSubstepsThisUpdate = 0;
         return true;
     }
 
