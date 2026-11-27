@@ -296,7 +296,17 @@ int main() {
 
         SDL_Event event{};
         while (SDL_PollEvent(&event)) {
-            if (editorUI.handleEvent(event)) continue;
+            if (editorUI.handleEvent(event)) {
+                if (editorUI.consumeImportRequest()) {
+                    SDL_Event importEvent{};
+                    importEvent.type = SDL_KEYDOWN;
+                    importEvent.key.windowID = SDL_GetWindowID(windowManager.getWindow());
+                    importEvent.key.repeat = 0;
+                    importEvent.key.keysym.sym = SDLK_F6;
+                    SDL_PushEvent(&importEvent);
+                }
+                continue;
+            }
             const Uint32 viewportWindowId = SDL_GetWindowID(windowManager.getWindow());
             if ((event.type == SDL_KEYDOWN || event.type == SDL_KEYUP) &&
                 event.key.windowID != viewportWindowId) continue;
