@@ -516,6 +516,14 @@ int main() {
                     importEvent.key.keysym.sym = SDLK_F7;
                     SDL_PushEvent(&importEvent);
                 }
+                if (editorUI.consumeLoadRequest()) {
+                    SDL_Event loadEvent{};
+                    loadEvent.type = SDL_KEYDOWN;
+                    loadEvent.key.windowID = viewportId;
+                    loadEvent.key.repeat = 0;
+                    loadEvent.key.keysym.sym = SDLK_F9;
+                    SDL_PushEvent(&loadEvent);
+                }
                 continue;
             }
             const Uint32 viewportWindowId = SDL_GetWindowID(windowManager.getWindow());
@@ -527,6 +535,8 @@ int main() {
                 event.button.windowID != viewportWindowId) continue;
             if (event.type == SDL_MOUSEMOTION &&
                 event.motion.windowID != viewportWindowId) continue;
+            if (event.type == SDL_MOUSEWHEEL &&
+                event.wheel.windowID != viewportWindowId) continue;
             if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 event.key.keysym.sym == SDLK_F10) {
                 editorUI.toggleVisibility();
@@ -840,13 +850,24 @@ int main() {
                 namespace fs = std::filesystem;
                 std::error_code directoryError;
                 size_t queuedImports = 0;
-                for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator("assets", directoryError)) {
-                    if (directoryError) break;
-                    if (!entry.is_regular_file(directoryError)) continue;
-                    std::string extension = entry.path().extension().string();
-                    std::transform(extension.begin(), extension.end(), extension.begin(),
-                        [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
-                    if (extension == ".obj") ++queuedImports;
+                const size_t remainingSlots = scene.getObjectCount() < 10000
+                    ? 10000 - scene.getObjectCount() : 0;
+                fs::directory_iterator iterator("assets", directoryError);
+                const fs::directory_iterator end;
+                while (!directoryError && iterator != end &&
+                    queuedImports < remainingSlots) {
+                    const fs::directory_entry& entry = *iterator;
+                    std::error_code entryError;
+                    if (entry.is_regular_file(entryError) && !entryError) {
+                        std::string extension = entry.path().extension().string();
+                        std::transform(extension.begin(), extension.end(), extension.begin(),
+                            [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+                        const std::string candidate = entry.path().generic_string();
+                        if (extension == ".obj" &&
+                            std::find(importedMeshPaths.begin(), importedMeshPaths.end(), candidate) ==
+                                importedMeshPaths.end()) ++queuedImports;
+                    }
+                    iterator.increment(directoryError);
                 }
                 const Uint32 viewportId = SDL_GetWindowID(windowManager.getWindow());
                 for (size_t i = 0; i < queuedImports; ++i) {
@@ -858,7 +879,7 @@ int main() {
                     SDL_PushEvent(&importEvent);
                 }
                 std::cout << "Queued batch import for " << queuedImports
-                          << " OBJ file(s).\n";
+                          << " new OBJ file(s).\n";
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 event.key.keysym.sym == SDLK_F6) {
                 namespace fs = std::filesystem;
