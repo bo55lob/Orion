@@ -25,6 +25,7 @@ struct SceneObject {
     bool visible = true;
     std::string name;
     std::string assetPath;
+    int parentIndex = -1; // -1 means a root-level object; otherwise an index into Scene::objects.
 };
 
 class Scene {
@@ -88,16 +89,49 @@ public:
     }
 
     bool removeLastObject() {
-        if (objects.size() <= 1) return false; // Keep the floor.
-        objects.pop_back();
-        if (selectedIndex >= objects.size()) selectedIndex = objects.size() > 1 ? objects.size() - 1 : 0;
-        return true;
+        if (objects.size() <= 1) return false;
+        selectIndex(objects.size() - 1);
+        return removeSelected();
     }
 
+    // Removing a parent also removes its descendants, preventing orphaned
+    // references and matching the ownership semantics of a scene tree.
     bool removeSelected() {
         if (selectedIndex == 0 || selectedIndex >= objects.size()) return false;
-        objects.erase(objects.begin() + static_cast<std::ptrdiff_t>(selectedIndex));
-        if (selectedIndex >= objects.size()) selectedIndex = objects.size() - 1;
+        const size_t oldSelection = selectedIndex;
+        std::vector<bool> removed(objects.size(), false);
+        removed[oldSelection] = true;
+        bool changed = true;
+        while (changed) {
+            changed = false;
+            for (size_t i = 1; i < objects.size(); ++i) {
+                const int parent = objects[i].parentIndex;
+                if (!removed[i] && parent >= 0 &&
+                    static_cast<size_t>(parent) < removed.size() &&
+                    removed[static_cast<size_t>(parent)]) {
+                    removed[i] = true;
+                    changed = true;
+                }
+            }
+        }
+        std::vector<int> remap(objects.size(), -1);
+        std::vector<SceneObject> survivors;
+        survivors.reserve(objects.size());
+        for (size_t i = 0; i < objects.size(); ++i) {
+            if (removed[i]) continue;
+            remap[i] = static_cast<int>(survivors.size());
+            survivors.push_back(objects[i]);
+        }
+        for (SceneObject& object : survivors) {
+            if (object.parentIndex >= 0) {
+                const int mapped = remap[static_cast<size_t>(object.parentIndex)];
+                object.parentIndex = mapped;
+            }
+        }
+        objects = std::move(survivors);
+        selectedIndex = objects.size() > 1
+            ? std::min(oldSelection, objects.size() - 1) : 0;
+        previousSelectedIndex = 0;
         return true;
     }
 
@@ -118,18 +152,81 @@ public:
 
     size_t getSelectedIndex() const { return selectedIndex; }
 
+    size_t getPreviousSelectedIndex() const { return previousSelectedIndex; }
+
+    int getParentIndex(size_t index) const {
+        return index < objects.size() ? objects[index].parentIndex : -1;
+    }
+
+    bool parentPreviousSelectionToSelected() {
+        if (selectedIndex == previousSelectedIndex ||
+            previousSelectedIndex >= objects.size()) return false;
+        return setParent(previousSelectedIndex, selectedIndex);
+    }
+
+    bool setParent(size_t childIndex, size_t parentIndex) {
+        if (childIndex == 0 || parentIndex == 0 || childIndex >= objects.size() ||
+            parentIndex >= objects.size() || childIndex == parentIndex ||
+            objects[childIndex].physicsEnabled) return false;
+        int ancestor = static_cast<int>(parentIndex);
+        size_t depth = 0;
+        while (ancestor >= 0) {
+            if (static_cast<size_t>(ancestor) == childIndex || ++depth > objects.size())
+                return false;
+            ancestor = objects[static_cast<size_t>(ancestor)].parentIndex;
+        }
+        objects[childIndex].parentIndex = static_cast<int>(parentIndex);
+        return true;
+    }
+
+    bool unparentSelected() {
+        if (selectedIndex == 0 || selectedIndex >= objects.size() ||
+            objects[selectedIndex].parentIndex < 0) return false;
+        objects[selectedIndex].parentIndex = -1;
+        return true;
+    }
+
+    Mat4 worldMatrix(size_t index) const {
+        if (index >= objects.size()) return Mat4::identity();
+        const Mat4 local = objects[index].transform.modelMatrix();
+        const int parent = objects[index].parentIndex;
+        if (parent < 0 || static_cast<size_t>(parent) >= objects.size())
+            return local;
+        return worldMatrix(static_cast<size_t>(parent)) * local;
+    }
+
+    Vec3 worldPosition(size_t index) const {
+        const Mat4 world = worldMatrix(index);
+        return {world.values[12], world.values[13], world.values[14]};
+    }
+
+    Vec3 worldScale(size_t index) const {
+        const Mat4 world = worldMatrix(index);
+        auto length = [](float x, float y, float z) {
+            return std::sqrt(x * x + y * y + z * z);
+        };
+        return {
+            length(world.values[0], world.values[1], world.values[2]),
+            length(world.values[4], world.values[5], world.values[6]),
+            length(world.values[8], world.values[9], world.values[10])
+        };
+    }
+
     const SceneObject* getSelectedObject() const {
         return selectedIndex < objects.size() ? &objects[selectedIndex] : nullptr;
     }
 
     void selectNext() {
         if (objects.size() <= 1) return;
-        selectedIndex = selectedIndex + 1;
-        if (selectedIndex >= objects.size()) selectedIndex = 1;
+        const size_t nextIndex = selectedIndex + 1 >= objects.size() ? 1 : selectedIndex + 1;
+        selectIndex(nextIndex);
     }
 
     void selectIndex(size_t index) {
-        if (index < objects.size()) selectedIndex = index;
+        if (index < objects.size() && index != selectedIndex) {
+            previousSelectedIndex = selectedIndex;
+            selectedIndex = index;
+        }
     }
 
     bool renameSelected(const std::string& requestedName) {
@@ -415,7 +512,8 @@ public:
     }
 
     bool toggleSelectedPhysics() {
-        if (selectedIndex == 0 || selectedIndex >= objects.size()) return false;
+        if (selectedIndex == 0 || selectedIndex >= objects.size() ||
+            objects[selectedIndex].parentIndex >= 0) return false;
         SceneObject& object = objects[selectedIndex];
         object.physicsEnabled = !object.physicsEnabled;
         object.velocity = {0.0f, 0.0f, 0.0f};
@@ -462,7 +560,7 @@ public:
     bool save(const char* path) const {
         std::ofstream file(path, std::ios::trunc);
         if (!file) return false;
-        file << std::setprecision(9) << "ORION_SCENE 5\n" << objects.size() << '\n';
+        file << std::setprecision(9) << "ORION_SCENE 6\n" << objects.size() << '\n';
         for (const SceneObject& object : objects) {
             file << static_cast<int>(object.mesh) << ' '
                  << object.transform.position.x << ' ' << object.transform.position.y << ' ' << object.transform.position.z << ' '
@@ -471,7 +569,8 @@ public:
                  << object.rotationSpeed.x << ' ' << object.rotationSpeed.y << ' ' << object.rotationSpeed.z << ' '
                  << object.velocity.x << ' ' << object.velocity.y << ' ' << object.velocity.z << ' '
                  << (object.physicsEnabled ? 1 : 0) << ' '
-                 << (object.visible ? 1 : 0) << ' ' << std::quoted(object.name) << ' ' << std::quoted(object.assetPath) << '\n';
+                 << (object.visible ? 1 : 0) << ' ' << std::quoted(object.name) << ' ' << std::quoted(object.assetPath) << ' '
+                 << object.parentIndex << '\n';
         }
         return file.good();
     }
@@ -482,7 +581,7 @@ public:
         unsigned int version = 0;
         size_t count = 0;
         if (!(file >> signature >> version) || signature != "ORION_SCENE" ||
-            (version < 1 || version > 5) ||
+            (version < 1 || version > 6) ||
             !(file >> count) || count == 0 || count > 10000) return false;
 
         std::vector<SceneObject> loaded;
@@ -511,6 +610,11 @@ public:
                 if (object.name.size() > 32 || object.name.empty()) return false;
             }
             if (version >= 5 && !(file >> std::quoted(object.assetPath))) return false;
+            if (version >= 6 && !(file >> object.parentIndex)) return false;
+            if (object.parentIndex < -1 ||
+                (object.parentIndex >= 0 && static_cast<size_t>(object.parentIndex) >= count) ||
+                object.parentIndex == static_cast<int>(i) ||
+                (i == 0 && object.parentIndex >= 0) || object.parentIndex == 0) return false;
             if (meshValue < 0 || meshValue > static_cast<int>(MeshType::Imported)) return false;
             object.mesh = static_cast<MeshType>(meshValue);
             if (version < 4) object.name = defaultName(object.mesh, static_cast<int>(i + 1));
@@ -528,8 +632,20 @@ public:
             loaded.push_back(object);
         }
         if (loaded.front().mesh != MeshType::Floor) return false;
+        // Reject cycles and invalid references before replacing the active scene.
+        for (size_t i = 0; i < loaded.size(); ++i) {
+            int ancestor = loaded[i].parentIndex;
+            size_t depth = 0;
+            while (ancestor >= 0) {
+                if (static_cast<size_t>(ancestor) >= loaded.size() ||
+                    static_cast<size_t>(ancestor) == i || ++depth > loaded.size())
+                    return false;
+                ancestor = loaded[static_cast<size_t>(ancestor)].parentIndex;
+            }
+        }
         objects = std::move(loaded);
         selectedIndex = objects.size() > 1 ? 1 : 0;
+        previousSelectedIndex = 0;
         return true;
     }
 
@@ -645,6 +761,7 @@ private:
 
     std::vector<SceneObject> objects;
     size_t selectedIndex = 1;
+    size_t previousSelectedIndex = 0;
     bool animationEnabled = true;
     bool simulationPaused = false;
     bool singleStepRequested = false;
