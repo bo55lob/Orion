@@ -339,12 +339,21 @@ int main() {
         SDL_Event event{};
         while (SDL_PollEvent(&event)) {
             if (editorUI.handleEvent(event)) {
+                const Uint32 viewportId = SDL_GetWindowID(windowManager.getWindow());
                 if (editorUI.consumeImportRequest()) {
                     SDL_Event importEvent{};
                     importEvent.type = SDL_KEYDOWN;
-                    importEvent.key.windowID = SDL_GetWindowID(windowManager.getWindow());
+                    importEvent.key.windowID = viewportId;
                     importEvent.key.repeat = 0;
                     importEvent.key.keysym.sym = SDLK_F6;
+                    SDL_PushEvent(&importEvent);
+                }
+                if (editorUI.consumeImportAllRequest()) {
+                    SDL_Event importEvent{};
+                    importEvent.type = SDL_KEYDOWN;
+                    importEvent.key.windowID = viewportId;
+                    importEvent.key.repeat = 0;
+                    importEvent.key.keysym.sym = SDLK_F7;
                     SDL_PushEvent(&importEvent);
                 }
                 continue;
