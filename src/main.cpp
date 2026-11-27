@@ -92,7 +92,7 @@ int main() {
     std::cout << "Orion starting...\n";
 
     WindowManager windowManager;
-    if (!windowManager.initialize(1280, 720)) {
+    if (!windowManager.initialize(1600, 900)) {
         return 1;
     }
 
