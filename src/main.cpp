@@ -529,7 +529,12 @@ int main() {
                 }
                 continue;
             }
-            if (editorUI.handleEvent(event)) continue;
+            const bool editorGeneratedShortcut = event.type == SDL_KEYDOWN &&
+                (event.key.keysym.scancode == SDL_SCANCODE_F13 ||
+                 event.key.keysym.scancode == SDL_SCANCODE_F14 ||
+                 event.key.keysym.scancode == SDL_SCANCODE_F15 ||
+                 event.key.keysym.scancode == SDL_SCANCODE_F16);
+            if (!editorGeneratedShortcut && editorUI.handleEvent(event)) continue;
             const Uint32 viewportWindowId = SDL_GetWindowID(windowManager.getWindow());
             if ((event.type == SDL_KEYDOWN || event.type == SDL_KEYUP) &&
                 event.key.windowID != viewportWindowId) continue;
@@ -1022,17 +1027,21 @@ int main() {
         editorUI.beginFrame(deltaSeconds);
 
         const Uint32 viewportId = SDL_GetWindowID(windowManager.getWindow());
-        auto enqueueEditorShortcut = [&](SDL_Keycode key) {
+        auto enqueueEditorShortcut = [&](SDL_Keycode key, SDL_Scancode marker) {
             SDL_Event shortcut{};
             shortcut.type = SDL_KEYDOWN;
             shortcut.key.windowID = viewportId;
             shortcut.key.repeat = 0;
             shortcut.key.keysym.sym = key;
+            shortcut.key.keysym.scancode = marker;
             SDL_PushEvent(&shortcut);
         };
-        if (editorUI.consumeImportRequest()) enqueueEditorShortcut(SDLK_F6);
-        if (editorUI.consumeImportAllRequest()) enqueueEditorShortcut(SDLK_F7);
-        if (editorUI.consumeLoadRequest()) enqueueEditorShortcut(SDLK_F9);
+        if (editorUI.consumeImportRequest())
+            enqueueEditorShortcut(SDLK_F6, SDL_SCANCODE_F14);
+        if (editorUI.consumeImportAllRequest())
+            enqueueEditorShortcut(SDLK_F7, SDL_SCANCODE_F15);
+        if (editorUI.consumeLoadRequest())
+            enqueueEditorShortcut(SDLK_F9, SDL_SCANCODE_F16);
 
         // Viewport navigation is active only when its docked scene tab has focus.
         if (SDL_GetKeyboardFocus() == windowManager.getWindow() &&
