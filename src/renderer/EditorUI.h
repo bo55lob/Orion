@@ -236,6 +236,16 @@ public:
                 " SCL " + compactVec(inspected->transform.scale) +
                 " LAYER " + std::to_string(scene.getSelectedCollisionLayerNumber()),
                 1, 171, 205, 222);
+            std::ostringstream physicsValues;
+            physicsValues << std::fixed << std::setprecision(2)
+                << "MASS " << inspected->mass
+                << " BOUNCE " << inspected->restitution;
+            text(22, 176, physicsValues.str(), 1, 171, 205, 222);
+            std::ostringstream surfaceValues;
+            surfaceValues << std::fixed << std::setprecision(2)
+                << "FRICTION " << inspected->friction
+                << " GRAVITY " << inspected->gravityScale;
+            text(22, 187, surfaceValues.str(), 1, 171, 205, 222);
         }
 
         const int pauseX = std::max(18, width - 416);
@@ -328,6 +338,18 @@ public:
         addButton(width, y, "TOSS OBJECT", Action::LaunchObject);
         addButton(width, y, "RESET PHYSICS", Action::ResetPhysics);
         y += 30;
+        addButton(width, y, "MASS -", Action::DecreaseMass);
+        addButton(width, y, "MASS +", Action::IncreaseMass);
+        y += 30;
+        addButton(width, y, "BOUNCE -", Action::DecreaseRestitution);
+        addButton(width, y, "BOUNCE +", Action::IncreaseRestitution);
+        y += 30;
+        addButton(width, y, "FRICTION -", Action::DecreaseFriction);
+        addButton(width, y, "FRICTION +", Action::IncreaseFriction);
+        y += 30;
+        addButton(width, y, "GRAVITY -", Action::DecreaseGravityScale);
+        addButton(width, y, "GRAVITY +", Action::IncreaseGravityScale);
+        y += 30;
         addButton(width, y, "LAYER " + std::to_string(scene.getSelectedCollisionLayerNumber()) + " NEXT",
             Action::CycleCollisionLayer);
         addButton(width, y, "MASK TARGET " + std::to_string(collisionMaskTargetLayer) + " NEXT",
@@ -372,7 +394,10 @@ private:
         ImportNextObj, ImportAllObj, ToggleSimulation, SpawnCube, SpawnSphere, SpawnCylinder, BuildCubeStack, BuildPillarPair, BuildArchway, BuildStairs, Duplicate, RenameSelected,
         SelectPrevious, SelectNext, DeleteSelected, ResetTransform, FocusSelected,
         MoveLeft, MoveRight, MoveForward, MoveBack, RotateLeft, RotateRight, RotateX, RotateZ, ToggleSpin, FrameScene, ResetCamera, ParentPreviousToSelected, UnparentSelected, SelectParent, SelectChild, SaveView1, LoadView1, SaveView2, LoadView2,
-        TogglePhysics, DropObject, LaunchObject, ResetPhysics, CycleCollisionLayer, CycleCollisionMaskTarget, ToggleCollisionMaskTarget, ResetCollisionMask, ToggleVisibility, ShowAllObjects,
+        TogglePhysics, DropObject, LaunchObject, ResetPhysics,
+        DecreaseMass, IncreaseMass, DecreaseRestitution, IncreaseRestitution,
+        DecreaseFriction, IncreaseFriction, DecreaseGravityScale, IncreaseGravityScale,
+        CycleCollisionLayer, CycleCollisionMaskTarget, ToggleCollisionMaskTarget, ResetCollisionMask, ToggleVisibility, ShowAllObjects,
         ScaleDown, ScaleUp, CycleStepMode, SnapSelected, Undo, Redo, Save, Load, ResetScene, ToggleAnimation
     };
 
@@ -730,6 +755,33 @@ private:
                 history.record(scene);
                 setStatus(scene.resetSelectedPhysics() ? "PHYSICS RESET" : "RESET FAILED");
             }
+            break;
+        case Action::DecreaseMass:
+        case Action::IncreaseMass:
+            history.record(scene);
+            setStatus(scene.adjustSelectedMass(action == Action::IncreaseMass ? 0.25f : -0.25f)
+                ? "MASS UPDATED" : "SELECT AN OBJECT FIRST");
+            break;
+        case Action::DecreaseRestitution:
+        case Action::IncreaseRestitution:
+            history.record(scene);
+            setStatus(scene.adjustSelectedRestitution(
+                action == Action::IncreaseRestitution ? 0.05f : -0.05f)
+                ? "RESTITUTION UPDATED" : "SELECT AN OBJECT FIRST");
+            break;
+        case Action::DecreaseFriction:
+        case Action::IncreaseFriction:
+            history.record(scene);
+            setStatus(scene.adjustSelectedFriction(
+                action == Action::IncreaseFriction ? 0.05f : -0.05f)
+                ? "FRICTION UPDATED" : "SELECT AN OBJECT FIRST");
+            break;
+        case Action::DecreaseGravityScale:
+        case Action::IncreaseGravityScale:
+            history.record(scene);
+            setStatus(scene.adjustSelectedGravityScale(
+                action == Action::IncreaseGravityScale ? 0.25f : -0.25f)
+                ? "GRAVITY SCALE UPDATED" : "SELECT AN OBJECT FIRST");
             break;
         case Action::CycleCollisionLayer:
             history.record(scene);
