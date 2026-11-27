@@ -884,62 +884,96 @@ void EditorUI::drawProject() {
         if (ImGui::Button("Import Next OBJ")) importRequested = true;
         ImGui::SameLine();
         if (ImGui::Button("Import All")) importAllRequested = true;
+        ImGui::SameLine();
+        if (ImGui::Button("Refresh")) refreshProjectAssets();
+
+        const Uint64 now = SDL_GetTicks64();
+        if (projectBrowserLastRefresh == 0 ||
+            now - projectBrowserLastRefresh >= 2000) {
+            refreshProjectAssets();
+        }
+
         ImGui::Separator();
         ImGui::TextDisabled("ASSETS/");
-        namespace fs = std::filesystem;
-        std::error_code directoryError;
-        fs::directory_iterator iterator("assets", directoryError);
-        const fs::directory_iterator end;
-        std::vector<fs::directory_entry> entries;
-        while (!directoryError && iterator != end) {
-            std::error_code entryError;
-            if (iterator->is_regular_file(entryError) && !entryError)
-                entries.push_back(*iterator);
-            iterator.increment(directoryError);
-        }
-        std::sort(entries.begin(), entries.end(),
-            [](const fs::directory_entry& a, const fs::directory_entry& b) {
-                return a.path().filename().string() < b.path().filename().string();
-            });
-
-        if (directoryError) {
-            ImGui::TextDisabled("Could not enumerate assets/: %s", directoryError.message().c_str());
-        } else if (entries.empty()) {
+        if (!projectBrowserError.empty()) {
+            ImGui::TextDisabled("Could not enumerate assets/: %s",
+                projectBrowserError.c_str());
+        } else if (projectAssets.empty()) {
             ImGui::TextDisabled("No files found in assets/.");
         } else {
             if (ImGui::BeginTable("AssetBrowser", 3,
                     ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV |
-                    ImGuiTableFlags_SizingStretchProp)) {
+                    ImGuiTableFlags_SizingStretchProp |
+                    ImGuiTableFlags_ScrollY)) {
                 ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch);
                 ImGui::TableSetupColumn("Type", ImGuiTableColumnFlags_WidthFixed, 60.0f);
                 ImGui::TableSetupColumn("Size", ImGuiTableColumnFlags_WidthFixed, 76.0f);
                 ImGui::TableHeadersRow();
-                for (const fs::directory_entry& entry : entries) {
-                    std::error_code sizeError;
-                    const auto bytes = entry.file_size(sizeError);
-                    const std::string extension = entry.path().extension().string();
+                for (const ProjectAsset& asset : projectAssets) {
                     ImGui::TableNextRow();
                     ImGui::TableSetColumnIndex(0);
-                    ImGui::TextUnformatted(entry.path().filename().string().c_str());
+                    ImGui::TextUnformatted(asset.name.c_str());
                     ImGui::TableSetColumnIndex(1);
-                    ImGui::TextDisabled("%s", extension.empty() ? "FILE" : extension.c_str());
+                    ImGui::TextDisabled("%s", asset.type.c_str());
                     ImGui::TableSetColumnIndex(2);
-                    if (sizeError) ImGui::TextDisabled("--");
-                    else if (bytes >= 1024 * 1024)
-                        ImGui::TextDisabled("%.1f MB", static_cast<double>(bytes) / (1024.0 * 1024.0));
-                    else ImGui::TextDisabled("%.1f KB", static_cast<double>(bytes) / 1024.0);
+                    ImGui::TextDisabled("%s", asset.size.c_str());
                 }
                 ImGui::EndTable();
             }
         }
+
         size_t importedCount = 0;
         for (const SceneObject& object : scene.getObjects())
             if (object.mesh == MeshType::Imported) ++importedCount;
         ImGui::Separator();
         ImGui::Text("Imported scene objects: %zu", importedCount);
-        ImGui::TextDisabled("OBJ assets are imported into GPU buffers when added to a scene.");
+        ImGui::TextDisabled("OBJ assets are uploaded when imported into the scene.");
     }
     ImGui::End();
+}
+
+void EditorUI::refreshProjectAssets() {
+    namespace fs = std::filesystem;
+    projectAssets.clear();
+    projectBrowserError.clear();
+
+    std::error_code directoryError;
+    fs::directory_iterator iterator("assets", directoryError);
+    const fs::directory_iterator end;
+    while (!directoryError && iterator != end) {
+        std::error_code entryError;
+        if (iterator->is_regular_file(entryError) && !entryError) {
+            ProjectAsset asset;
+            asset.name = iterator->path().filename().string();
+            asset.type = iterator->path().extension().string();
+            if (asset.type.empty()) asset.type = "FILE";
+
+            std::error_code sizeError;
+            const uintmax_t bytes = iterator->file_size(sizeError);
+            if (sizeError) {
+                asset.size = "--";
+            } else if (bytes >= 1024u * 1024u) {
+                std::ostringstream size;
+                size << std::fixed << std::setprecision(1)
+                    << static_cast<double>(bytes) / (1024.0 * 1024.0) << " MB";
+                asset.size = size.str();
+            } else {
+                std::ostringstream size;
+                size << std::fixed << std::setprecision(1)
+                    << static_cast<double>(bytes) / 1024.0 << " KB";
+                asset.size = size.str();
+            }
+            projectAssets.push_back(std::move(asset));
+        }
+        iterator.increment(directoryError);
+    }
+
+    if (directoryError) projectBrowserError = directoryError.message();
+    std::sort(projectAssets.begin(), projectAssets.end(),
+        [](const ProjectAsset& a, const ProjectAsset& b) {
+            return a.name < b.name;
+        });
+    projectBrowserLastRefresh = SDL_GetTicks64();
 }
 
 void EditorUI::drawConsole() {
