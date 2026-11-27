@@ -1,0 +1,35 @@
+#pragma once
+
+#include <cstdint>
+#include <vulkan/vulkan.h>
+
+#include "renderer/Vertex.h"
+
+class BufferManager {
+public:
+    bool initialize(VkPhysicalDevice physicalDevice, VkDevice device,
+        VkQueue graphicsQueue, uint32_t graphicsQueueFamilyIndex);
+    bool createTriangleBuffers();
+    VkBuffer getVertexBuffer() const;
+    VkBuffer getIndexBuffer() const;
+    uint32_t getIndexCount() const;
+    void shutdown();
+
+private:
+    bool createDeviceLocalBuffer(const void* data, VkDeviceSize size,
+        VkBufferUsageFlags usage, VkBuffer& buffer, VkDeviceMemory& memory);
+    bool createBuffer(VkDeviceSize size, VkBufferUsageFlags usage,
+        VkMemoryPropertyFlags properties, VkBuffer& buffer, VkDeviceMemory& memory);
+    uint32_t findMemoryType(uint32_t typeFilter, VkMemoryPropertyFlags properties) const;
+
+    VkPhysicalDevice physicalDevice = VK_NULL_HANDLE;
+    VkDevice device = VK_NULL_HANDLE;
+    VkQueue graphicsQueue = VK_NULL_HANDLE;
+    uint32_t graphicsQueueFamilyIndex = UINT32_MAX;
+    VkCommandPool transferCommandPool = VK_NULL_HANDLE;
+    VkBuffer vertexBuffer = VK_NULL_HANDLE;
+    VkDeviceMemory vertexMemory = VK_NULL_HANDLE;
+    VkBuffer indexBuffer = VK_NULL_HANDLE;
+    VkDeviceMemory indexMemory = VK_NULL_HANDLE;
+    uint32_t indexCount = 0;
+};
