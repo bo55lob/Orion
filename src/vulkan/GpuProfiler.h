@@ -1,6 +1,6 @@
 #pragma once
 
-#include <array>
+#include <vector>
 #include <cstdint>
 #include <iostream>
 #include <vulkan/vulkan.h>
@@ -34,8 +34,6 @@ public:
             std::cout << "GPU timestamp profiling disabled: graphics queue family unavailable.\n";
             return true;
         }
-        std::array<VkQueueFamilyProperties, 1> unused{};
-        (void)unused;
         std::vector<VkQueueFamilyProperties> families(familyCount);
         vkGetPhysicalDeviceQueueFamilyProperties(physicalDevice, &familyCount, families.data());
         timestampValidBits = families[graphicsQueueFamilyIndex].timestampValidBits;
