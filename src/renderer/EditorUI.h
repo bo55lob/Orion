@@ -330,8 +330,8 @@ public:
         y += 30;
         addButton(width, y, "LAYER " + std::to_string(scene.getSelectedCollisionLayerNumber()) + " NEXT",
             Action::CycleCollisionLayer);
-        addButton(width, y, scene.selectedCollidesWithWorld() ?
-            "LAYER 1 COLLISION ON" : "LAYER 1 COLLISION OFF", Action::ToggleWorldCollision);
+        addButton(width, y, scene.selectedCollidesWithLayerOne() ?
+            "LAYER 1 COLLISION ON" : "LAYER 1 COLLISION OFF", Action::ToggleLayerOneCollision);
         y += 30;
         addButton(width, y, "SCALE DOWN", Action::ScaleDown);
         addButton(width, y, "SCALE UP", Action::ScaleUp);
@@ -366,7 +366,7 @@ private:
         ImportNextObj, ImportAllObj, ToggleSimulation, SpawnCube, SpawnSphere, SpawnCylinder, BuildCubeStack, BuildPillarPair, BuildArchway, BuildStairs, Duplicate, RenameSelected,
         SelectPrevious, SelectNext, DeleteSelected, ResetTransform, FocusSelected,
         MoveLeft, MoveRight, MoveForward, MoveBack, RotateLeft, RotateRight, RotateX, RotateZ, ToggleSpin, FrameScene, ResetCamera, ParentPreviousToSelected, UnparentSelected, SelectParent, SelectChild, SaveView1, LoadView1, SaveView2, LoadView2,
-        TogglePhysics, DropObject, LaunchObject, ResetPhysics, CycleCollisionLayer, ToggleWorldCollision, ToggleVisibility, ShowAllObjects,
+        TogglePhysics, DropObject, LaunchObject, ResetPhysics, CycleCollisionLayer, ToggleLayerOneCollision, ToggleVisibility, ShowAllObjects,
         ScaleDown, ScaleUp, CycleStepMode, SnapSelected, Undo, Redo, Save, Load, ResetScene, ToggleAnimation
     };
 
@@ -730,11 +730,11 @@ private:
                 ? "COLLISION LAYER " + std::to_string(scene.getSelectedCollisionLayerNumber())
                 : "SELECT AN OBJECT FIRST");
             break;
-        case Action::ToggleWorldCollision:
+        case Action::ToggleLayerOneCollision:
             history.record(scene);
             setStatus(scene.getSelectedObject()
-                ? (scene.toggleSelectedWorldCollision()
-                    ? "COLLISION WITH LAYER 1 ENABLED" : "COLLISION WITH LAYER 1 DISABLED")
+                ? (scene.toggleSelectedLayerOneCollision()
+                    ? "COLLISION WITH LAYER ONE ENABLED" : "COLLISION WITH LAYER ONE DISABLED")
                 : "SELECT AN OBJECT FIRST");
             break;
         case Action::ScaleDown: history.record(scene); scene.scaleSelected(-scaleStep); setStatus("SCALED DOWN"); break;
