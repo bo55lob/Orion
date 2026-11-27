@@ -124,7 +124,7 @@ VkPipeline RenderPipelineManager::createRenderPipeline(
     vertexBinding.stride = static_cast<uint32_t>(sizeof(Vertex));
     vertexBinding.inputRate = VK_VERTEX_INPUT_RATE_VERTEX;
 
-    VkVertexInputAttributeDescription vertexAttributes[2]{};
+    VkVertexInputAttributeDescription vertexAttributes[3]{};
     vertexAttributes[0].location = 0;
     vertexAttributes[0].binding = 0;
     vertexAttributes[0].format = VK_FORMAT_R32G32B32_SFLOAT;
@@ -133,12 +133,16 @@ VkPipeline RenderPipelineManager::createRenderPipeline(
     vertexAttributes[1].binding = 0;
     vertexAttributes[1].format = VK_FORMAT_R32G32B32_SFLOAT;
     vertexAttributes[1].offset = static_cast<uint32_t>(offsetof(Vertex, color));
+    vertexAttributes[2].location = 2;
+    vertexAttributes[2].binding = 0;
+    vertexAttributes[2].format = VK_FORMAT_R32G32B32_SFLOAT;
+    vertexAttributes[2].offset = static_cast<uint32_t>(offsetof(Vertex, normal));
 
     VkPipelineVertexInputStateCreateInfo vertexInput{};
     vertexInput.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
     vertexInput.vertexBindingDescriptionCount = 1;
     vertexInput.pVertexBindingDescriptions = &vertexBinding;
-    vertexInput.vertexAttributeDescriptionCount = 2;
+    vertexInput.vertexAttributeDescriptionCount = 3;
     vertexInput.pVertexAttributeDescriptions = vertexAttributes;
 
     VkPipelineInputAssemblyStateCreateInfo inputAssembly{};
