@@ -9,7 +9,7 @@ class BufferManager {
 public:
     bool initialize(VkPhysicalDevice physicalDevice, VkDevice device,
         VkQueue graphicsQueue, uint32_t graphicsQueueFamilyIndex);
-    bool createTriangleBuffers();
+    bool createCubeBuffers();
     VkBuffer getVertexBuffer() const;
     VkBuffer getIndexBuffer() const;
     uint32_t getIndexCount() const;
