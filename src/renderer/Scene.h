@@ -170,9 +170,10 @@ public:
             objects[childIndex].physicsEnabled) return false;
         int ancestor = static_cast<int>(parentIndex);
         size_t depth = 0;
+        constexpr size_t maximumHierarchyDepth = 256;
         while (ancestor >= 0) {
-            if (static_cast<size_t>(ancestor) == childIndex || ++depth > objects.size())
-                return false;
+            if (static_cast<size_t>(ancestor) == childIndex ||
+                ++depth > maximumHierarchyDepth) return false;
             ancestor = objects[static_cast<size_t>(ancestor)].parentIndex;
         }
         objects[childIndex].parentIndex = static_cast<int>(parentIndex);
@@ -689,7 +690,7 @@ public:
             size_t depth = 0;
             while (ancestor >= 0) {
                 if (static_cast<size_t>(ancestor) >= loaded.size() ||
-                    static_cast<size_t>(ancestor) == i || ++depth > loaded.size())
+                    static_cast<size_t>(ancestor) == i || ++depth > 256)
                     return false;
                 ancestor = loaded[static_cast<size_t>(ancestor)].parentIndex;
             }
