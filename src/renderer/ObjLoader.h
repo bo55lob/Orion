@@ -10,6 +10,7 @@
 #include <vector>
 #include <unordered_map>
 #include <functional>
+#include <limits>
 
 #include "renderer/Vertex.h"
 
@@ -72,6 +73,7 @@ public:
         size_t triangleSerial = 0;
         constexpr size_t maximumVertices = 3000000;
         constexpr size_t maximumIndices = 9000000;
+        constexpr size_t maximumSourceAttributes = 3000000;
         while (std::getline(file, line)) {
             ++lineNumber;
             std::istringstream stream(line);
@@ -85,6 +87,10 @@ public:
                     mesh.error = "Invalid vertex at line " + std::to_string(lineNumber);
                     return mesh;
                 }
+                if (positions.size() >= maximumSourceAttributes) {
+                    mesh.error = "OBJ exceeds Orion's 3-million source-position limit.";
+                    return mesh;
+                }
                 positions.push_back(p);
             } else if (kind == "vn") {
                 std::array<float, 3> n{};
@@ -93,13 +99,31 @@ public:
                     mesh.error = "Invalid normal at line " + std::to_string(lineNumber);
                     return mesh;
                 }
-                const float length = std::sqrt(n[0]*n[0] + n[1]*n[1] + n[2]*n[2]);
-                if (length > 1e-8f) { n[0] /= length; n[1] /= length; n[2] /= length; }
+                const double length = std::sqrt(
+                    static_cast<double>(n[0]) * n[0] +
+                    static_cast<double>(n[1]) * n[1] +
+                    static_cast<double>(n[2]) * n[2]);
+                if (!std::isfinite(length) || length <= 1e-8) {
+                    mesh.error = "Zero-length or invalid normal at line " + std::to_string(lineNumber);
+                    return mesh;
+                }
+                for (float& component : n)
+                    component = static_cast<float>(static_cast<double>(component) / length);
+                if (normals.size() >= maximumSourceAttributes) {
+                    mesh.error = "OBJ exceeds Orion's 3-million source-normal limit.";
+                    return mesh;
+                }
                 normals.push_back(n);
             } else if (kind == "f") {
                 std::vector<FaceIndex> face;
                 std::string part;
                 while (stream >> part) {
+                    if (!part.empty() && part[0] == '#') break; // OBJ permits inline face comments.
+                    if (face.size() >= maximumVertices + 2) {
+                        mesh.error = "OBJ face exceeds Orion's polygon vertex limit at line " +
+                            std::to_string(lineNumber);
+                        return mesh;
+                    }
                     std::string pToken, nToken;
                     const size_t firstSlash = part.find('/');
                     if (firstSlash == std::string::npos) pToken = part;
@@ -126,13 +150,31 @@ public:
                     const auto& a = positions[triIndices[0].position];
                     const auto& b = positions[triIndices[1].position];
                     const auto& c = positions[triIndices[2].position];
-                    const float ab[3] = {b[0]-a[0], b[1]-a[1], b[2]-a[2]};
-                    const float ac[3] = {c[0]-a[0], c[1]-a[1], c[2]-a[2]};
-                    float normal[3] = {ab[1]*ac[2]-ab[2]*ac[1],
-                        ab[2]*ac[0]-ab[0]*ac[2], ab[0]*ac[1]-ab[1]*ac[0]};
-                    float length = std::sqrt(normal[0]*normal[0] + normal[1]*normal[1] + normal[2]*normal[2]);
-                    if (length < 1e-8f) { mesh.error = "Degenerate triangle at line " + std::to_string(lineNumber); return mesh; }
-                    for (float& value : normal) value /= length;
+                    const double ab[3] = {
+                        static_cast<double>(b[0]) - a[0],
+                        static_cast<double>(b[1]) - a[1],
+                        static_cast<double>(b[2]) - a[2]};
+                    const double ac[3] = {
+                        static_cast<double>(c[0]) - a[0],
+                        static_cast<double>(c[1]) - a[1],
+                        static_cast<double>(c[2]) - a[2]};
+                    const double normalLength[3] = {
+                        ab[1] * ac[2] - ab[2] * ac[1],
+                        ab[2] * ac[0] - ab[0] * ac[2],
+                        ab[0] * ac[1] - ab[1] * ac[0]};
+                    const double length = std::sqrt(
+                        normalLength[0] * normalLength[0] +
+                        normalLength[1] * normalLength[1] +
+                        normalLength[2] * normalLength[2]);
+                    if (!std::isfinite(length) || length < 1e-12) {
+                        mesh.error = "Degenerate or numerically invalid triangle at line " +
+                            std::to_string(lineNumber);
+                        return mesh;
+                    }
+                    const float normal[3] = {
+                        static_cast<float>(normalLength[0] / length),
+                        static_cast<float>(normalLength[1] / length),
+                        static_cast<float>(normalLength[2] / length)};
                     for (const FaceIndex& idx : triIndices) {
                         if (mesh.indices.size() >= maximumIndices) {
                             mesh.vertices.clear();
@@ -177,17 +219,35 @@ public:
             return mesh;
         }
         // Centre the model and fit its longest dimension to two world units.
-        float minimum[3] = {positions[0][0], positions[0][1], positions[0][2]};
-        float maximum[3] = {minimum[0], minimum[1], minimum[2]};
+        double minimum[3] = {
+            positions[0][0], positions[0][1], positions[0][2]};
+        double maximum[3] = {minimum[0], minimum[1], minimum[2]};
         for (const auto& p : positions) for (int axis = 0; axis < 3; ++axis) {
-            minimum[axis] = std::min(minimum[axis], p[axis]);
-            maximum[axis] = std::max(maximum[axis], p[axis]);
+            minimum[axis] = std::min(minimum[axis], static_cast<double>(p[axis]));
+            maximum[axis] = std::max(maximum[axis], static_cast<double>(p[axis]));
         }
-        const float largest = std::max({maximum[0]-minimum[0], maximum[1]-minimum[1], maximum[2]-minimum[2]});
-        if (largest < 1e-8f) { mesh.error = "OBJ model has no measurable size."; mesh.vertices.clear(); mesh.indices.clear(); return mesh; }
-        const float scale = 2.0f / largest;
-        for (Vertex& vertex : mesh.vertices) for (int axis = 0; axis < 3; ++axis)
-            vertex.position[axis] = (vertex.position[axis] - (minimum[axis] + maximum[axis]) * 0.5f) * scale;
+        const double largest = std::max({
+            maximum[0] - minimum[0], maximum[1] - minimum[1], maximum[2] - minimum[2]});
+        if (!std::isfinite(largest) || largest < 1e-8) {
+            mesh.error = "OBJ model has no measurable size.";
+            mesh.vertices.clear();
+            mesh.indices.clear();
+            return mesh;
+        }
+        const double scale = 2.0 / largest;
+        for (Vertex& vertex : mesh.vertices) for (int axis = 0; axis < 3; ++axis) {
+            const double centered = static_cast<double>(vertex.position[axis]) -
+                (minimum[axis] + maximum[axis]) * 0.5;
+            const double normalized = centered * scale;
+            if (!std::isfinite(normalized) ||
+                std::abs(normalized) > std::numeric_limits<float>::max()) {
+                mesh.error = "OBJ normalization produced an invalid vertex.";
+                mesh.vertices.clear();
+                mesh.indices.clear();
+                return mesh;
+            }
+            vertex.position[axis] = static_cast<float>(normalized);
+        }
         return mesh;
     }
 };
