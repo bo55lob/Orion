@@ -219,12 +219,15 @@ public:
             return mesh;
         }
         // Centre the model and fit its longest dimension to two world units.
+        // Only referenced/rendered vertices define the imported model's bounds.
+        // Unused OBJ positions must not shrink the visible geometry during normalization.
         double minimum[3] = {
-            positions[0][0], positions[0][1], positions[0][2]};
+            mesh.vertices[0].position[0], mesh.vertices[0].position[1],
+            mesh.vertices[0].position[2]};
         double maximum[3] = {minimum[0], minimum[1], minimum[2]};
-        for (const auto& p : positions) for (int axis = 0; axis < 3; ++axis) {
-            minimum[axis] = std::min(minimum[axis], static_cast<double>(p[axis]));
-            maximum[axis] = std::max(maximum[axis], static_cast<double>(p[axis]));
+        for (const Vertex& vertex : mesh.vertices) for (int axis = 0; axis < 3; ++axis) {
+            minimum[axis] = std::min(minimum[axis], static_cast<double>(vertex.position[axis]));
+            maximum[axis] = std::max(maximum[axis], static_cast<double>(vertex.position[axis]));
         }
         const double largest = std::max({
             maximum[0] - minimum[0], maximum[1] - minimum[1], maximum[2] - minimum[2]});
