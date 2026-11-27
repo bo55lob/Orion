@@ -7,6 +7,13 @@
       "features": [
         "vulkan"
       ]
+    },
+    {
+      "name": "imgui",
+      "features": [
+        "docking-experimental",
+        "vulkan-binding"
+      ]
     }
   ]
 }
