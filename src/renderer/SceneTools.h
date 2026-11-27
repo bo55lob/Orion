@@ -221,6 +221,9 @@ namespace SceneDiagnostics {
     }
 
 
+    // Declared here because writeReport is defined before the report builder.
+    inline std::string buildReport(const Scene& scene);
+
     inline bool writeReport(const Scene& scene, const std::string& path) {
         std::ofstream file(path, std::ios::out | std::ios::trunc);
         if (!file) return false;
