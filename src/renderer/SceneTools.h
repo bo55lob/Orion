@@ -96,7 +96,10 @@ private:
                 !sameVec(left[i].rotationSpeed, right[i].rotationSpeed) ||
                 !sameVec(left[i].velocity, right[i].velocity) ||
                 left[i].physicsEnabled != right[i].physicsEnabled ||
-                left[i].visible != right[i].visible) return false;
+                left[i].visible != right[i].visible ||
+                left[i].materialColor != right[i].materialColor ||
+                std::abs(left[i].roughness - right[i].roughness) >= 0.000001f ||
+                std::abs(left[i].metallic - right[i].metallic) >= 0.000001f) return false;
         }
         return true;
     }
@@ -235,6 +238,13 @@ namespace SceneDiagnostics {
                 object.gravityScale > 4.0f)
                 issues.push_back("Object #" + std::to_string(i) +
                     " has invalid mass, restitution, friction, or gravity scale.");
+            if (object.materialColor >= 8u ||
+                !std::isfinite(object.roughness) || object.roughness < 0.05f ||
+                object.roughness > 1.0f ||
+                !std::isfinite(object.metallic) || object.metallic < 0.0f ||
+                object.metallic > 1.0f)
+                issues.push_back("Object #" + std::to_string(i) +
+                    " has invalid material colour, roughness, or metallic values.");
             if (object.mesh == MeshType::Floor && i != 0)
                 issues.push_back("Floor mesh found at non-protected index #" +
                     std::to_string(i) + ".");
@@ -323,7 +333,10 @@ namespace SceneDiagnostics {
             << " mass=" << object.mass
             << " restitution=" << object.restitution
             << " friction=" << object.friction
-            << " gravityScale=" << object.gravityScale << '\n';
+            << " gravityScale=" << object.gravityScale
+            << " material=" << Scene::materialColorName(object.materialColor)
+            << " roughness=" << object.roughness
+            << " metallic=" << object.metallic << '\n';
         return out.str();
     }
 
@@ -353,7 +366,7 @@ namespace SceneDiagnostics {
         std::ofstream file(path, std::ios::out | std::ios::trunc);
         if (!file) return false;
         file << "index,name,mesh,selected,pos_x,pos_y,pos_z,rot_x,rot_y,rot_z,"
-                "scale_x,scale_y,scale_z,spin_x,spin_y,spin_z,animated,physics_enabled,visible,parent,collision_layer,collision_mask,mass,restitution,friction,gravity_scale\n";
+                "scale_x,scale_y,scale_z,spin_x,spin_y,spin_z,animated,physics_enabled,visible,parent,collision_layer,collision_mask,mass,restitution,friction,gravity_scale,material_colour,roughness,metallic\n";
         file << std::fixed << std::setprecision(6);
         const auto& objects = scene.getObjects();
         for (std::size_t i = 0; i < objects.size(); ++i) {
@@ -381,7 +394,10 @@ namespace SceneDiagnostics {
                  << object.mass << ','
                  << object.restitution << ','
                  << object.friction << ','
-                 << object.gravityScale << '\n';
+                 << object.gravityScale << ','
+                 << csvEscape(Scene::materialColorName(object.materialColor)) << ','
+                 << object.roughness << ','
+                 << object.metallic << '\n';
         }
         file.flush();
         return file.good();
