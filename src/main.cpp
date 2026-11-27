@@ -62,7 +62,23 @@ int main() {
     }
 
     std::cout << "Subsystem initialization completed.\n";
-    std::cout << "Note: the frame loop and complete swapchain/pipeline are not implemented yet.\n";
+    std::cout << "Orion is running. Close the window to exit.\n";
+    std::cout << "Rendering is not implemented yet, so the window will be blank.\n";
+
+    bool running = true;
+    SDL_Event event{};
+    while (running) {
+        while (SDL_PollEvent(&event)) {
+            if (event.type == SDL_QUIT ||
+                (event.type == SDL_WINDOWEVENT &&
+                 event.window.event == SDL_WINDOWEVENT_CLOSE)) {
+                running = false;
+            }
+        }
+
+        // Avoid busy-spinning while the renderer is still under development.
+        SDL_Delay(16);
+    }
 
     resourceManager.shutdown();
     pipelineManager.shutdown();
