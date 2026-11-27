@@ -65,6 +65,24 @@ public:
         return true;
     }
 
+    bool removeSelected() {
+        if (selectedIndex == 0 || selectedIndex >= objects.size()) return false;
+        objects.erase(objects.begin() + static_cast<std::ptrdiff_t>(selectedIndex));
+        if (selectedIndex >= objects.size()) selectedIndex = objects.size() - 1;
+        return true;
+    }
+
+    bool duplicateSelected() {
+        if (selectedIndex == 0 || selectedIndex >= objects.size() || objects.size() >= 10000)
+            return false;
+        SceneObject copy = objects[selectedIndex];
+        copy.transform.position.x += 0.8f;
+        copy.transform.position.z -= 0.35f;
+        objects.push_back(copy);
+        selectedIndex = objects.size() - 1;
+        return true;
+    }
+
     size_t getObjectCount() const { return objects.size(); }
 
     size_t getSelectedIndex() const { return selectedIndex; }
