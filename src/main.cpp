@@ -1178,10 +1178,13 @@ int main() {
                 std::clamp(materialObject.roughness, 0.05f, 1.0f) * 255.0f));
             const uint32_t metallicByte = static_cast<uint32_t>(std::lround(
                 std::clamp(materialObject.metallic, 0.0f, 1.0f) * 255.0f));
+            const uint32_t floorFlag = materialObject.mesh == MeshType::Floor
+                ? (1u << 19u) : 0u;
             const uint32_t packedMaterial = 0x3F800000u |
                 (materialObject.materialColor & 0x7u) |
                 ((roughnessByte & 0xFFu) << 3u) |
-                ((metallicByte & 0xFFu) << 11u);
+                ((metallicByte & 0xFFu) << 11u) |
+                floorFlag;
             std::memcpy(&shaderModel.values[15], &packedMaterial, sizeof(packedMaterial));
 
             std::array<float, 32> pushData{};
