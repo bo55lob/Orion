@@ -326,7 +326,6 @@ void EditorUI::drawMainMenuBar() {
         if (ImGui::MenuItem("New Scene", "Ctrl+N")) {
             history.record(scene);
             scene.reset();
-            history.clear();
             setStatus("NEW SCENE CREATED");
         }
         if (ImGui::MenuItem("Open Scene", "F9")) requestLoadScene();
@@ -367,8 +366,7 @@ void EditorUI::drawMainMenuBar() {
         ImGui::MenuItem("Diagnostics", nullptr, &showDiagnostics);
         ImGui::Separator();
         if (ImGui::MenuItem("Reset Editor Layout")) {
-            ImGui::GetIO().WantSaveIniSettings = true;
-            ImGui::ClearIniSettings();
+            resetLayoutRequested = true;
             setStatus("EDITOR LAYOUT RESET");
         }
         ImGui::EndMenu();
@@ -466,7 +464,11 @@ void EditorUI::drawDockspace() {
     ImGui::Begin("##OrionDockspaceHost", nullptr, hostFlags);
 
     const ImGuiID dockspaceId = ImGui::GetID("OrionDockspace");
-    if (ImGui::DockBuilderGetNode(dockspaceId) == nullptr) {
+    if (resetLayoutRequested) {
+        ImGui::DockBuilderRemoveNode(dockspaceId);
+        buildDefaultDockLayout(dockspaceId, dockSize);
+        resetLayoutRequested = false;
+    } else if (ImGui::DockBuilderGetNode(dockspaceId) == nullptr) {
         buildDefaultDockLayout(dockspaceId, dockSize);
     }
     ImGui::DockSpace(dockspaceId, ImVec2(0.0f, 0.0f),
