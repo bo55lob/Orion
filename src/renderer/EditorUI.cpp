@@ -949,7 +949,7 @@ void EditorUI::refreshProjectAssets() {
             if (asset.type.empty()) asset.type = "FILE";
 
             std::error_code sizeError;
-            const uintmax_t bytes = iterator->file_size(sizeError);
+            const auto bytes = iterator->file_size(sizeError);
             if (sizeError) {
                 asset.size = "--";
             } else if (bytes >= 1024u * 1024u) {
