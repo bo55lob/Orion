@@ -6,6 +6,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <fstream>
+#include <filesystem>
+#include <cctype>
 #include <iomanip>
 #include <string>
 #include <utility>
@@ -305,7 +307,7 @@ public:
         while (!pending.empty()) {
             const auto current = pending.back();
             pending.pop_back();
-            if (parentDepth + 1 + current.second > maximumHierarchyDepth) return false;
+            if (parentDepth + current.second > maximumHierarchyDepth) return false;
             for (size_t descendant : subtreeChildren[current.first])
                 pending.emplace_back(descendant, current.second + 1);
         }
@@ -819,6 +821,11 @@ public:
                 (i == 0 && object.parentIndex >= 0) || object.parentIndex == 0) return false;
             if (meshValue < 0 || meshValue > static_cast<int>(MeshType::Imported)) return false;
             object.mesh = static_cast<MeshType>(meshValue);
+            if (object.mesh == MeshType::Imported) {
+                if (!isSafeImportedAssetPath(object.assetPath)) return false;
+            } else if (!object.assetPath.empty()) {
+                return false;
+            }
             if (version < 4) object.name = defaultName(object.mesh, static_cast<int>(i + 1));
             const float values[] = {
                 object.transform.position.x, object.transform.position.y, object.transform.position.z,
@@ -1030,6 +1037,21 @@ public:
     }
 
     const std::vector<SceneObject>& getObjects() const { return objects; }
+
+    static bool isSafeImportedAssetPath(const std::string& assetPath) {
+        if (assetPath.empty() || assetPath.size() > 512) return false;
+        const std::filesystem::path normalized =
+            std::filesystem::path(assetPath).lexically_normal();
+        if (normalized.empty() || normalized.is_absolute() ||
+            normalized.has_root_name() || normalized.has_root_directory()) return false;
+        const auto first = normalized.begin();
+        if (first == normalized.end() || *first != std::filesystem::path("assets"))
+            return false;
+        std::string extension = normalized.extension().string();
+        std::transform(extension.begin(), extension.end(), extension.begin(),
+            [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+        return extension == ".obj";
+    }
 
 private:
     static void resolveCollisionImpulse(SceneObject& a, SceneObject& b,
