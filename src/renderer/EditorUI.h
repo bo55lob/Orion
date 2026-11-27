@@ -19,14 +19,14 @@ public:
         : scene(scene), history(history), camera(camera) {
         window = SDL_CreateWindow("Orion Editor",
             SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-            440, 900, SDL_WINDOW_RESIZABLE);
+            440, 980, SDL_WINDOW_RESIZABLE);
         if (window) {
             renderer = SDL_CreateRenderer(window, -1,
                 SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
             if (!renderer) renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_SOFTWARE);
         }
         if (window && renderer) {
-            SDL_SetWindowMinimumSize(window, 380, 760);
+            SDL_SetWindowMinimumSize(window, 380, 820);
             windowId = SDL_GetWindowID(window);
             available = true;
             setStatus("READY - SELECT AN OBJECT");
@@ -174,6 +174,12 @@ public:
         addButton(width, y, "ROTATE -Y", Action::RotateLeft);
         addButton(width, y, "ROTATE +Y", Action::RotateRight);
         y += 36;
+        addButton(width, y, "ROTATE X", Action::RotateX);
+        addButton(width, y, "ROTATE Z", Action::RotateZ);
+        y += 36;
+        addButton(width, y, "TOGGLE SPIN", Action::ToggleSpin);
+        addButton(width, y, "FOCUS SELECTED", Action::FocusSelected);
+        y += 36;
         const SceneObject* selectedForPhysics = scene.getSelectedObject();
         addButton(width, y,
             selectedForPhysics && selectedForPhysics->physicsEnabled ? "PHYSICS OFF" : "PHYSICS ON",
@@ -210,7 +216,7 @@ private:
     enum class Action {
         SpawnCube, SpawnSphere, SpawnCylinder, Duplicate,
         SelectPrevious, SelectNext, DeleteSelected, ResetTransform, FocusSelected,
-        MoveLeft, MoveRight, MoveForward, MoveBack, RotateLeft, RotateRight,
+        MoveLeft, MoveRight, MoveForward, MoveBack, RotateLeft, RotateRight, RotateX, RotateZ, ToggleSpin,
         TogglePhysics, DropObject, LaunchObject, ResetPhysics,
         ScaleDown, ScaleUp, Undo, Redo, Save, Load, ResetScene, ToggleAnimation
     };
@@ -368,6 +374,12 @@ private:
             break;
         case Action::ResetTransform:
             history.record(scene); scene.resetSelectedTransform(); setStatus("TRANSFORM RESET"); break;
+        case Action::RotateX:
+            history.record(scene); scene.rotateSelectedAxis({turnStep, 0.0f, 0.0f}); setStatus("ROTATED X"); break;
+        case Action::RotateZ:
+            history.record(scene); scene.rotateSelectedAxis({0.0f, 0.0f, turnStep}); setStatus("ROTATED Z"); break;
+        case Action::ToggleSpin:
+            history.record(scene); scene.toggleSelectedAnimation(); setStatus("OBJECT SPIN TOGGLED"); break;
         case Action::FocusSelected: {
             const SceneObject* selected = scene.getSelectedObject();
             if (!selected || scene.getSelectedIndex() == 0) {
