@@ -1,9 +1,11 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
-#include <cstddef>
 #include <cmath>
 #include <fstream>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "renderer/Transform.h"
@@ -97,13 +99,13 @@ public:
     bool save(const char* path) const {
         std::ofstream file(path, std::ios::trunc);
         if (!file) return false;
-        file << "ORION_SCENE 1\\n" << objects.size() << '\\n';
+        file << "ORION_SCENE 1\n" << objects.size() << '\n';
         for (const SceneObject& object : objects) {
             file << static_cast<int>(object.mesh) << ' '
                  << object.transform.position.x << ' ' << object.transform.position.y << ' ' << object.transform.position.z << ' '
                  << object.transform.rotation.x << ' ' << object.transform.rotation.y << ' ' << object.transform.rotation.z << ' '
                  << object.transform.scale.x << ' ' << object.transform.scale.y << ' ' << object.transform.scale.z << ' '
-                 << object.rotationSpeed.x << ' ' << object.rotationSpeed.y << ' ' << object.rotationSpeed.z << '\\n';
+                 << object.rotationSpeed.x << ' ' << object.rotationSpeed.y << ' ' << object.rotationSpeed.z << '\n';
         }
         return file.good();
     }
