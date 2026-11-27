@@ -14,6 +14,7 @@
 #include <iostream>
 #include <sstream>
 #include <system_error>
+#include <utility>
 
 EditorUI::EditorUI(Scene& sceneReference, SceneHistory& sceneHistory, Camera& editorCamera)
     : scene(sceneReference), history(sceneHistory), camera(editorCamera) {}
