@@ -241,9 +241,10 @@ namespace SceneDiagnostics {
             if (object.physicsEnabled && scene.hasChildren(i))
                 issues.push_back("Dynamic object #" + std::to_string(i) +
                     " has children; detach them before enabling independent physics.");
-            if (object.mesh == MeshType::Imported && object.assetPath.empty())
+            if (object.mesh == MeshType::Imported &&
+                !Scene::isSafeImportedAssetPath(object.assetPath))
                 issues.push_back("Imported object #" + std::to_string(i) +
-                    " has no source asset path.");
+                    " has an unsafe or unsupported asset path.");
             if (object.parentIndex >= 0 && object.physicsEnabled)
                 issues.push_back("Parented object #" + std::to_string(i) +
                     " has independent physics enabled; unparent it before enabling dynamic physics.");
