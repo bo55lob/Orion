@@ -175,6 +175,8 @@ namespace SceneDiagnostics {
         const Transform& t = object.transform;
         return finiteVec(t.position) && finiteVec(t.rotation) &&
             finiteVec(t.scale) && finiteVec(object.rotationSpeed) &&
+            finiteVec(object.velocity) &&
+            !(object.mesh == MeshType::Floor && object.physicsEnabled) &&
             t.scale.x > 0.0f && t.scale.y > 0.0f && t.scale.z > 0.0f;
     }
 
@@ -218,7 +220,8 @@ namespace SceneDiagnostics {
             << " pos=" << vectorString(object.transform.position)
             << " rot=" << vectorString(object.transform.rotation)
             << " scale=" << vectorString(object.transform.scale)
-            << " spin=" << (isAnimated(object) ? "on" : "off") << '\n';
+            << " spin=" << (isAnimated(object) ? "on" : "off")
+            << " physics=" << (object.physicsEnabled ? "on" : "off") << '\n';
         return out.str();
     }
 
@@ -248,7 +251,7 @@ namespace SceneDiagnostics {
         std::ofstream file(path, std::ios::out | std::ios::trunc);
         if (!file) return false;
         file << "index,mesh,selected,pos_x,pos_y,pos_z,rot_x,rot_y,rot_z,"
-                "scale_x,scale_y,scale_z,spin_x,spin_y,spin_z,animated\n";
+                "scale_x,scale_y,scale_z,spin_x,spin_y,spin_z,animated,physics_enabled\n";
         file << std::fixed << std::setprecision(6);
         const auto& objects = scene.getObjects();
         for (std::size_t i = 0; i < objects.size(); ++i) {
@@ -267,7 +270,8 @@ namespace SceneDiagnostics {
                  << object.rotationSpeed.x << ','
                  << object.rotationSpeed.y << ','
                  << object.rotationSpeed.z << ','
-                 << (isAnimated(object) ? "true" : "false") << '\n';
+                 << (isAnimated(object) ? "true" : "false") << ','
+                 << (object.physicsEnabled ? "true" : "false") << '\n';
         }
         file.flush();
         return file.good();
