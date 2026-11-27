@@ -8,18 +8,18 @@ Orion is an experimental C++17 Vulkan 3D engine and scene-editor project built w
 - Indexed cube, floor, sphere, and cylinder meshes with vertex normals, directional lighting, procedural surface checkers, and a world-space editor grid.
 - First-person camera navigation, adjustable field of view, delta-time animation, and a frame-rate cap to avoid unnecessary GPU usage.
 - A separate clickable **Orion Editor** window with a selectable scene hierarchy, camera focus on the selected object, object creation/duplication/deletion, three-axis rotation, per-object spin toggling, selected-object focus, automatic scene framing, camera reset, physics controls, undo/redo, and scene save/load.
-- Scene validation, object reports, CSV export, duplicate-name and missing-import checks, and undo/redo snapshots that track imported asset paths.
+- Scene validation, object reports, CSV export, unique object names, a 10,000-object scene limit, safe imported-asset paths, missing-import checks, and undo/redo snapshots that track imported asset paths.
 - Object isolation, visibility inversion, origin alignment, transform reset, mirroring, arrays (linear, grid, vertical, radial), and scene-grounding tools.
 - Parent/child workflows: select a child, select its intended parent, then use **Ctrl+P** or the editor's **PARENT LAST -> CURRENT** action. **Ctrl+Shift+P** unparents the selected object. The editor can navigate to a selected object's parent or first child.
 - Fixed 60 Hz physics stepping with up to four catch-up substeps per rendered frame, gravity scaling, 3D velocity integration, mass-weighted collision correction, restitution impulses, and friction response.
 - Per-object physics material values: mass, restitution, friction, and gravity scale. Eight selectable collision layers and reciprocal 32-bit collision masks control which bodies interact.
-- The editor exposes controls for all four physics material values, plus collision layers and masks. These properties are saved, restored, included in undo/redo, validation, scene reports and CSV exports.
+- The editor exposes controls for all four physics material values, plus collision layers and masks. These properties are saved, restored, included in undo/redo, validation, scene reports and CSV exports. Scrollable controls are clipped for drawing and hit-testing, including after window resizing.
 - Sweep-and-prune physics broadphase sorts object bounds on the X axis before narrow-phase tests, avoiding the previous unconditional all-pairs scan in sparse scenes. Live physics diagnostics show broadphase candidates, narrow-phase tests, and resolved contacts.
-- Runtime SPIR-V hot reload with stability detection and pipeline replacement after the Vulkan device is idle.
+- Runtime SPIR-V hot reload with stability detection and transactional pipeline replacement after the Vulkan device is idle; failed reloads preserve the active pipeline and shader modules.
 - Live renderer diagnostics including CPU/GPU timing, draw calls, triangle count, visible objects, culled objects, and loaded assets.
-- Indexed OBJ imports that reuse vertices with matching position/normal indices, reducing duplicate GPU vertex data while preserving flat-shaded faces; bounded import sizes prevent oversized meshes.
-- Versioned scene files. The current loader reads scene format versions 1 through 8; version 8 stores parent relationships, collision filters, mass, restitution, friction and gravity scale while retaining backwards compatibility with earlier files.
-- A hierarchical scene graph with inherited position, rotation, scale and visibility. Parent transforms affect child rendering and scene bounds; deleting a parent also deletes its descendants. Parented objects use local transforms and cannot run independent dynamic physics.
+- Indexed OBJ imports that reuse vertices with matching position/normal indices, reducing duplicate GPU vertex data while preserving flat-shaded faces. Concave polygons use ear-clipping triangulation; malformed normals, degenerate faces, oversized polygons, and oversized meshes are rejected. Imported paths must remain inside `assets/` and use the `.obj` extension.
+- Versioned scene files. The current loader reads scene format versions 1 through 8; version 8 stores parent relationships, collision filters, mass, restitution, friction and gravity scale while retaining backwards compatibility with earlier files. Loading validates physics ranges, hierarchy structure, object limits and imported asset paths before replacing the active scene.
+- A hierarchical scene graph with inherited position, rotation, scale and visibility. Parent transforms affect child rendering, frustum culling and scene bounds; hierarchy operations enforce a 256-level depth limit. Deleting a parent also deletes its descendants. Parented objects use local transforms and cannot run independent dynamic physics or own dynamic descendants.
 
 ## Build requirements
 
