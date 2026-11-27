@@ -85,8 +85,7 @@ private:
                 !sameVec(left[i].transform.scale, right[i].transform.scale) ||
                 !sameVec(left[i].rotationSpeed, right[i].rotationSpeed) ||
                 !sameVec(left[i].velocity, right[i].velocity) ||
-                left[i].physicsEnabled != right[i].physicsEnabled ||
-                left[i].material != right[i].material) return false;
+                left[i].physicsEnabled != right[i].physicsEnabled) return false;
         }
         return true;
     }
