@@ -413,6 +413,39 @@ bool BufferManager::createCylinderBuffers() {
     return true;
 }
 
+bool BufferManager::createImportedBuffers(const std::vector<Vertex>& vertices,
+    const std::vector<uint32_t>& indices) {
+    if (device == VK_NULL_HANDLE || vertices.empty() || indices.empty() ||
+        importedVertexBuffer != VK_NULL_HANDLE || importedIndexBuffer != VK_NULL_HANDLE ||
+        indices.size() > UINT32_MAX) {
+        std::cerr << "Imported mesh upload rejected: invalid state or mesh data.\\n";
+        return false;
+    }
+    for (uint32_t index : indices) {
+        if (index >= vertices.size()) {
+            std::cerr << "Imported mesh contains an out-of-range index.\\n";
+            return false;
+        }
+    }
+    if (!createDeviceLocalBuffer(vertices.data(), vertices.size() * sizeof(Vertex),
+            VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, importedVertexBuffer, importedVertexMemory))
+        return false;
+    if (!createDeviceLocalBuffer(indices.data(), indices.size() * sizeof(uint32_t),
+            VK_BUFFER_USAGE_INDEX_BUFFER_BIT, importedIndexBuffer, importedIndexMemory)) {
+        vkDestroyBuffer(device, importedVertexBuffer, nullptr);
+        vkFreeMemory(device, importedVertexMemory, nullptr);
+        importedVertexBuffer = VK_NULL_HANDLE;
+        importedVertexMemory = VK_NULL_HANDLE;
+        return false;
+    }
+    importedIndexCount = static_cast<uint32_t>(indices.size());
+    return true;
+}
+
+VkBuffer BufferManager::getImportedVertexBuffer() const { return importedVertexBuffer; }
+VkBuffer BufferManager::getImportedIndexBuffer() const { return importedIndexBuffer; }
+uint32_t BufferManager::getImportedIndexCount() const { return importedIndexCount; }
+
 VkBuffer BufferManager::getCylinderVertexBuffer() const { return cylinderVertexBuffer; }
 VkBuffer BufferManager::getCylinderIndexBuffer() const { return cylinderIndexBuffer; }
 uint32_t BufferManager::getCylinderIndexCount() const { return cylinderIndexCount; }
@@ -431,6 +464,10 @@ uint32_t BufferManager::getIndexCount() const { return indexCount; }
 
 void BufferManager::shutdown() {
     if (device != VK_NULL_HANDLE) {
+        if (importedIndexBuffer != VK_NULL_HANDLE) vkDestroyBuffer(device, importedIndexBuffer, nullptr);
+        if (importedIndexMemory != VK_NULL_HANDLE) vkFreeMemory(device, importedIndexMemory, nullptr);
+        if (importedVertexBuffer != VK_NULL_HANDLE) vkDestroyBuffer(device, importedVertexBuffer, nullptr);
+        if (importedVertexMemory != VK_NULL_HANDLE) vkFreeMemory(device, importedVertexMemory, nullptr);
         if (cylinderIndexBuffer != VK_NULL_HANDLE) vkDestroyBuffer(device, cylinderIndexBuffer, nullptr);
         if (cylinderIndexMemory != VK_NULL_HANDLE) vkFreeMemory(device, cylinderIndexMemory, nullptr);
         if (cylinderVertexBuffer != VK_NULL_HANDLE) vkDestroyBuffer(device, cylinderVertexBuffer, nullptr);
@@ -458,6 +495,11 @@ void BufferManager::shutdown() {
     floorIndexCount = 0;
     sphereIndexCount = 0;
     cylinderIndexCount = 0;
+    importedIndexCount = 0;
+    importedIndexBuffer = VK_NULL_HANDLE;
+    importedIndexMemory = VK_NULL_HANDLE;
+    importedVertexBuffer = VK_NULL_HANDLE;
+    importedVertexMemory = VK_NULL_HANDLE;
     cylinderIndexBuffer = VK_NULL_HANDLE;
     cylinderIndexMemory = VK_NULL_HANDLE;
     cylinderVertexBuffer = VK_NULL_HANDLE;
