@@ -177,6 +177,9 @@ public:
         addButton(width, y, "TOGGLE SPIN", Action::ToggleSpin);
         addButton(width, y, "FOCUS SELECTED", Action::FocusSelected);
         y += 36;
+        addButton(width, y, "FRAME SCENE", Action::FrameScene);
+        addButton(width, y, "RESET CAMERA", Action::ResetCamera);
+        y += 36;
         const SceneObject* selectedForPhysics = scene.getSelectedObject();
         addButton(width, y,
             selectedForPhysics && selectedForPhysics->physicsEnabled ? "PHYSICS OFF" : "PHYSICS ON",
@@ -213,7 +216,7 @@ private:
     enum class Action {
         SpawnCube, SpawnSphere, SpawnCylinder, Duplicate,
         SelectPrevious, SelectNext, DeleteSelected, ResetTransform, FocusSelected,
-        MoveLeft, MoveRight, MoveForward, MoveBack, RotateLeft, RotateRight, RotateX, RotateZ, ToggleSpin,
+        MoveLeft, MoveRight, MoveForward, MoveBack, RotateLeft, RotateRight, RotateX, RotateZ, ToggleSpin, FrameScene, ResetCamera,
         TogglePhysics, DropObject, LaunchObject, ResetPhysics,
         ScaleDown, ScaleUp, Undo, Redo, Save, Load, ResetScene, ToggleAnimation
     };
@@ -377,6 +380,35 @@ private:
             history.record(scene); scene.rotateSelectedAxis({0.0f, 0.0f, turnStep}); setStatus("ROTATED Z"); break;
         case Action::ToggleSpin:
             history.record(scene); scene.toggleSelectedAnimation(); setStatus("OBJECT SPIN TOGGLED"); break;
+        case Action::FrameScene: {
+            const auto& objects = scene.getObjects();
+            bool found = false;
+            Vec3 minimum{0.0f, 0.0f, 0.0f};
+            Vec3 maximum{0.0f, 0.0f, 0.0f};
+            for (const SceneObject& object : objects) {
+                if (object.mesh == MeshType::Floor) continue;
+                const Vec3 p = object.transform.position;
+                if (!found) { minimum = maximum = p; found = true; }
+                else {
+                    minimum.x = std::min(minimum.x, p.x); minimum.y = std::min(minimum.y, p.y); minimum.z = std::min(minimum.z, p.z);
+                    maximum.x = std::max(maximum.x, p.x); maximum.y = std::max(maximum.y, p.y); maximum.z = std::max(maximum.z, p.z);
+                }
+            }
+            if (!found) {
+                setStatus("NO OBJECTS TO FRAME");
+            } else {
+                const Vec3 center{(minimum.x + maximum.x) * 0.5f, (minimum.y + maximum.y) * 0.5f, (minimum.z + maximum.z) * 0.5f};
+                const float dx = maximum.x - minimum.x, dy = maximum.y - minimum.y, dz = maximum.z - minimum.z;
+                const float distance = std::max(5.0f, std::sqrt(dx * dx + dy * dy + dz * dz) * 1.35f + 2.0f);
+                camera.focusOn(center, distance);
+                setStatus("CAMERA FRAMED TO SCENE");
+            }
+            break;
+        }
+        case Action::ResetCamera:
+            camera = Camera{};
+            setStatus("CAMERA RESET");
+            break;
         case Action::FocusSelected: {
             const SceneObject* selected = scene.getSelectedObject();
             if (!selected || scene.getSelectedIndex() == 0) {
