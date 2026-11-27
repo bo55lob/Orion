@@ -731,11 +731,14 @@ private:
                 : "SELECT AN OBJECT FIRST");
             break;
         case Action::ToggleLayerOneCollision:
-            history.record(scene);
-            setStatus(scene.getSelectedObject()
-                ? (scene.toggleSelectedLayerOneCollision()
-                    ? "COLLISION WITH LAYER ONE ENABLED" : "COLLISION WITH LAYER ONE DISABLED")
-                : "SELECT AN OBJECT FIRST");
+            if (scene.getSelectedIndex() == 0 || !scene.getSelectedObject()) {
+                setStatus("SELECT A NON-FLOOR OBJECT FIRST");
+            } else {
+                history.record(scene);
+                setStatus(scene.toggleSelectedLayerOneCollision()
+                    ? "COLLISION WITH LAYER ONE ENABLED"
+                    : "COLLISION WITH LAYER ONE DISABLED");
+            }
             break;
         case Action::ScaleDown: history.record(scene); scene.scaleSelected(-scaleStep); setStatus("SCALED DOWN"); break;
         case Action::ScaleUp: history.record(scene); scene.scaleSelected(scaleStep); setStatus("SCALED UP"); break;
