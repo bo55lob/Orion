@@ -18,6 +18,7 @@
 #include "vulkan/RenderPipelineManager.h"
 #include "vulkan/ResourceManager.h"
 #include "vulkan/BufferManager.h"
+#include "vulkan/GpuProfiler.h"
 #include "renderer/Math.h"
 #include "renderer/Transform.h"
 #include "renderer/Camera.h"
@@ -198,6 +199,9 @@ int main() {
     const std::vector<VkCommandBuffer> commandBuffers = commandBufferPool.getAllCommandBuffers();
     std::vector<VkFence> imagesInFlight(swapchainManager.getSwapchainImages().size(), VK_NULL_HANDLE);
     std::cout << "Vulkan surface and swapchain initialised.\n";
+    GpuProfiler gpuProfiler;
+    gpuProfiler.initialize(device.getPhysicalDevice(), device.getDevice(),
+        device.getGraphicsQueueFamilyIndex(), MAX_FRAMES_IN_FLIGHT);
     std::cout << "Orion scene ready. Close the window to exit.\n";
 
     bool running = true;
@@ -676,6 +680,7 @@ int main() {
             std::cerr << "vkWaitForFences failed.\n";
             break;
         }
+        gpuProfiler.collect(currentFrame);
 
         uint32_t imageIndex = 0;
         VkResult result = vkAcquireNextImageKHR(device.getDevice(),
@@ -723,6 +728,8 @@ int main() {
             std::cerr << "vkBeginCommandBuffer failed: " << result << '\n';
             break;
         }
+
+        gpuProfiler.begin(commandBuffer, currentFrame);
 
         VkClearValue clearValues[2]{};
         clearValues[0].color = {{0.025f, 0.045f, 0.085f, 1.0f}};
@@ -794,6 +801,7 @@ int main() {
             vkCmdDrawIndexed(commandBuffer, indexCount, 1, 0, 0, 0);
         }
         vkCmdEndRenderPass(commandBuffer);
+        gpuProfiler.end(commandBuffer, currentFrame);
 
         result = vkEndCommandBuffer(commandBuffer);
         if (result != VK_SUCCESS) {
@@ -871,7 +879,13 @@ int main() {
             std::ostringstream diagnostics;
             diagnostics << std::fixed << std::setprecision(1)
                 << "Orion | " << static_cast<int>(fps) << " FPS"
-                << " | CPU " << averageWorkMs << " ms avg/" << peakWorkMs << " ms peak"
+                << " | CPU " << averageWorkMs << " ms avg/" << peakWorkMs << " ms peak";
+            if (gpuProfiler.isEnabled() && gpuProfiler.hasResult()) {
+                diagnostics << " | GPU " << gpuProfiler.getLastMilliseconds() << " ms";
+            } else if (!gpuProfiler.isEnabled()) {
+                diagnostics << " | GPU timing unavailable";
+            }
+            diagnostics
                 << " | Visible " << visibleObjects << "/" << scene.getObjectCount()
                 << " | Assets " << importedMeshPaths.size()
                 << " | " << (scene.isSimulationPaused() ? "PAUSED" : "SIM")
@@ -895,6 +909,7 @@ int main() {
 
     if (mouseCaptured) SDL_SetRelativeMouseMode(SDL_FALSE);
     vkDeviceWaitIdle(device.getDevice());
+    gpuProfiler.shutdown();
     for (VkFence fence : inFlightFences)
         if (fence != VK_NULL_HANDLE) vkDestroyFence(device.getDevice(), fence, nullptr);
     for (VkSemaphore semaphore : renderFinishedSemaphores)
