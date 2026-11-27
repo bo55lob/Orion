@@ -9,6 +9,16 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 find_package(Vulkan REQUIRED)
 find_package(SDL2 CONFIG REQUIRED)
 
+if(TARGET SDL2::SDL2)
+    set(ORION_SDL_TARGET SDL2::SDL2)
+elseif(TARGET SDL2::SDL2-static)
+    set(ORION_SDL_TARGET SDL2::SDL2-static)
+else()
+    message(FATAL_ERROR
+        "SDL2 was found, but it did not define SDL2::SDL2 or SDL2::SDL2-static. "
+        "Install SDL2 development files or configure with the vcpkg toolchain.")
+endif()
+
 add_executable(Orion
     src/main.cpp
     src/window/WindowManager.cpp
@@ -20,7 +30,7 @@ add_executable(Orion
 )
 
 target_include_directories(Orion PRIVATE src)
-target_link_libraries(Orion PRIVATE Vulkan::Vulkan SDL2::SDL2)
+target_link_libraries(Orion PRIVATE Vulkan::Vulkan ${ORION_SDL_TARGET})
 
 if(MSVC)
     target_compile_options(Orion PRIVATE /W4 /permissive-)
