@@ -249,12 +249,52 @@ bool BufferManager::createCubeBuffers() {
     return true;
 }
 
+ 
+bool BufferManager::createFloorBuffers() {
+    if (device == VK_NULL_HANDLE || floorVertexBuffer != VK_NULL_HANDLE ||
+        floorIndexBuffer != VK_NULL_HANDLE) {
+        std::cerr << "BufferManager is not ready for floor buffer creation.\\n";
+        return false;
+    }
+
+    constexpr std::array<Vertex, 4> vertices{{
+        {{-12.0f, 0.0f, -12.0f}, {0.20f, 0.28f, 0.32f}, {0.0f, 1.0f, 0.0f}},
+        {{ 12.0f, 0.0f, -12.0f}, {0.20f, 0.28f, 0.32f}, {0.0f, 1.0f, 0.0f}},
+        {{ 12.0f, 0.0f,  12.0f}, {0.20f, 0.28f, 0.32f}, {0.0f, 1.0f, 0.0f}},
+        {{-12.0f, 0.0f,  12.0f}, {0.20f, 0.28f, 0.32f}, {0.0f, 1.0f, 0.0f}}
+    }};
+    constexpr std::array<uint32_t, 6> indices{{0, 2, 1, 0, 3, 2}};
+
+    if (!createDeviceLocalBuffer(vertices.data(), sizeof(vertices),
+            VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, floorVertexBuffer, floorVertexMemory)) {
+        return false;
+    }
+    if (!createDeviceLocalBuffer(indices.data(), sizeof(indices),
+            VK_BUFFER_USAGE_INDEX_BUFFER_BIT, floorIndexBuffer, floorIndexMemory)) {
+        vkDestroyBuffer(device, floorVertexBuffer, nullptr);
+        vkFreeMemory(device, floorVertexMemory, nullptr);
+        floorVertexBuffer = VK_NULL_HANDLE;
+        floorVertexMemory = VK_NULL_HANDLE;
+        return false;
+    }
+    floorIndexCount = static_cast<uint32_t>(indices.size());
+    return true;
+}
+
+VkBuffer BufferManager::getFloorVertexBuffer() const { return floorVertexBuffer; }
+VkBuffer BufferManager::getFloorIndexBuffer() const { return floorIndexBuffer; }
+uint32_t BufferManager::getFloorIndexCount() const { return floorIndexCount; }
+
 VkBuffer BufferManager::getVertexBuffer() const { return vertexBuffer; }
 VkBuffer BufferManager::getIndexBuffer() const { return indexBuffer; }
 uint32_t BufferManager::getIndexCount() const { return indexCount; }
 
 void BufferManager::shutdown() {
     if (device != VK_NULL_HANDLE) {
+        if (floorIndexBuffer != VK_NULL_HANDLE) vkDestroyBuffer(device, floorIndexBuffer, nullptr);
+        if (floorIndexMemory != VK_NULL_HANDLE) vkFreeMemory(device, floorIndexMemory, nullptr);
+        if (floorVertexBuffer != VK_NULL_HANDLE) vkDestroyBuffer(device, floorVertexBuffer, nullptr);
+        if (floorVertexMemory != VK_NULL_HANDLE) vkFreeMemory(device, floorVertexMemory, nullptr);
         if (indexBuffer != VK_NULL_HANDLE) vkDestroyBuffer(device, indexBuffer, nullptr);
         if (indexMemory != VK_NULL_HANDLE) vkFreeMemory(device, indexMemory, nullptr);
         if (vertexBuffer != VK_NULL_HANDLE) vkDestroyBuffer(device, vertexBuffer, nullptr);
@@ -267,6 +307,11 @@ void BufferManager::shutdown() {
     vertexMemory = VK_NULL_HANDLE;
     transferCommandPool = VK_NULL_HANDLE;
     indexCount = 0;
+    floorIndexCount = 0;
+    floorIndexBuffer = VK_NULL_HANDLE;
+    floorIndexMemory = VK_NULL_HANDLE;
+    floorVertexBuffer = VK_NULL_HANDLE;
+    floorVertexMemory = VK_NULL_HANDLE;
     graphicsQueue = VK_NULL_HANDLE;
     physicalDevice = VK_NULL_HANDLE;
     device = VK_NULL_HANDLE;
