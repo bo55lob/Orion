@@ -185,18 +185,32 @@ bool BufferManager::createDeviceLocalBuffer(const void* data, VkDeviceSize size,
     return true;
 }
 
-bool BufferManager::createTriangleBuffers() {
+bool BufferManager::createCubeBuffers() {
     if (device == VK_NULL_HANDLE || vertexBuffer != VK_NULL_HANDLE || indexBuffer != VK_NULL_HANDLE) {
         std::cerr << "BufferManager is not ready for triangle buffer creation.\n";
         return false;
     }
 
-    constexpr std::array<Vertex, 3> vertices{{
-        {{ 0.0f, -0.65f}, {1.0f, 0.25f, 0.20f}},
-        {{ 0.65f, 0.55f}, {0.20f, 1.0f, 0.35f}},
-        {{-0.65f, 0.55f}, {0.20f, 0.45f, 1.0f}}
+    // Eight shared corners and indexed triangles form a cube. Per-corner
+    // colours make its faces and rotation easy to distinguish while testing 3D.
+    constexpr std::array<Vertex, 8> vertices{{
+        {{-0.5f, -0.5f, -0.5f}, {1.0f, 0.25f, 0.20f}},
+        {{ 0.5f, -0.5f, -0.5f}, {1.0f, 0.65f, 0.20f}},
+        {{ 0.5f,  0.5f, -0.5f}, {0.95f, 0.9f, 0.25f}},
+        {{-0.5f,  0.5f, -0.5f}, {0.3f, 1.0f, 0.4f}},
+        {{-0.5f, -0.5f,  0.5f}, {0.2f, 0.75f, 1.0f}},
+        {{ 0.5f, -0.5f,  0.5f}, {0.25f, 0.4f, 1.0f}},
+        {{ 0.5f,  0.5f,  0.5f}, {0.75f, 0.3f, 1.0f}},
+        {{-0.5f,  0.5f,  0.5f}, {1.0f, 0.3f, 0.7f}}
     }};
-    constexpr std::array<uint32_t, 3> indices{{0, 1, 2}};
+    constexpr std::array<uint32_t, 36> indices{{
+        0, 2, 1, 0, 3, 2, // back
+        4, 5, 6, 4, 6, 7, // front
+        0, 1, 5, 0, 5, 4, // bottom
+        3, 7, 6, 3, 6, 2, // top
+        0, 4, 7, 0, 7, 3, // left
+        1, 2, 6, 1, 6, 5  // right
+    }};
 
     if (!createDeviceLocalBuffer(vertices.data(), sizeof(vertices),
             VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, vertexBuffer, vertexMemory)) {
