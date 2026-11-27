@@ -55,3 +55,9 @@ settings.local.json
 # IDE workspace files
 *.code-workspace
 *.code-ls
+# Never stage a copied Git metadata directory at the repository root.
+/hooks/
+/info/
+/logs/
+/objects/
+/refs/
