@@ -19,6 +19,39 @@ else()
         "Install SDL2 development files or configure with the vcpkg toolchain.")
 endif()
 
+# Compile GLSL into SPIR-V as part of the normal build. Prefer the compiler
+# installed with the active Vulkan SDK, then fall back to PATH.
+find_program(ORION_GLSLC
+    NAMES glslc
+    HINTS "$ENV{VULKAN_SDK}/Bin" "$ENV{VULKAN_SDK}/bin"
+)
+if(NOT ORION_GLSLC)
+    message(FATAL_ERROR
+        "glslc was not found. Install the Vulkan SDK and ensure VULKAN_SDK is set.")
+endif()
+
+set(ORION_SHADER_OUTPUT_DIR "${CMAKE_CURRENT_BINARY_DIR}/shaders")
+file(MAKE_DIRECTORY "${ORION_SHADER_OUTPUT_DIR}")
+
+set(ORION_SHADER_SOURCES
+    "${CMAKE_CURRENT_SOURCE_DIR}/shaders/triangle.vert"
+    "${CMAKE_CURRENT_SOURCE_DIR}/shaders/triangle.frag"
+)
+set(ORION_SHADER_BINARIES)
+foreach(SHADER ${ORION_SHADER_SOURCES})
+    get_filename_component(SHADER_NAME "${SHADER}" NAME)
+    set(SPIRV "${ORION_SHADER_OUTPUT_DIR}/${SHADER_NAME}.spv")
+    add_custom_command(
+        OUTPUT "${SPIRV}"
+        COMMAND "${ORION_GLSLC}" "${SHADER}" -o "${SPIRV}"
+        DEPENDS "${SHADER}"
+        COMMENT "Compiling shader ${SHADER_NAME} to SPIR-V"
+        VERBATIM
+    )
+    list(APPEND ORION_SHADER_BINARIES "${SPIRV}")
+endforeach()
+add_custom_target(OrionShaders DEPENDS ${ORION_SHADER_BINARIES})
+
 add_executable(Orion
     src/main.cpp
     src/window/WindowManager.cpp
@@ -28,9 +61,13 @@ add_executable(Orion
     src/vulkan/RenderPipelineManager.cpp
     src/vulkan/ResourceManager.cpp
 )
+add_dependencies(Orion OrionShaders)
 
 target_include_directories(Orion PRIVATE src)
-target_compile_definitions(Orion PRIVATE SDL_MAIN_HANDLED)
+target_compile_definitions(Orion PRIVATE
+    SDL_MAIN_HANDLED
+    ORION_SHADER_DIR="${ORION_SHADER_OUTPUT_DIR}"
+)
 target_link_libraries(Orion PRIVATE Vulkan::Vulkan ${ORION_SDL_TARGET})
 
 if(MSVC)
