@@ -4,6 +4,8 @@
 #include <array>
 #include <cmath>
 #include <string>
+#include <iomanip>
+#include <sstream>
 #include <vector>
 
 #include <SDL.h>
@@ -133,7 +135,7 @@ public:
         text(22, 77, "SCENE HIERARCHY", 1, 117, 177, 215);
         const auto& objects = scene.getObjects();
         int listY = 96;
-        const int visibleRows = 3;
+        const int visibleRows = 2;
         const size_t first = objects.size() > visibleRows ? objects.size() - visibleRows : 0;
         for (size_t i = first; i < objects.size(); ++i) {
             const bool selected = i == scene.getSelectedIndex();
@@ -142,6 +144,22 @@ public:
             text(24, listY, (selected ? "> " : "  ") + name + " #" + std::to_string(i),
                 1, selected ? 255 : 195, selected ? 255 : 205, selected ? 255 : 220);
             listY += 21;
+        }
+
+        // Compact live inspector: read-only values update as the selected object moves.
+        const SceneObject* inspected = scene.getSelectedObject();
+        if (inspected) {
+            auto compactVec = [](Vec3 value) {
+                std::ostringstream out;
+                out << std::fixed << std::setprecision(1)
+                    << value.x << "," << value.y << "," << value.z;
+                return out.str();
+            };
+            text(22, 143, "POS " + compactVec(inspected->transform.position),
+                1, 171, 205, 222);
+            text(22, 154, "ROT " + compactVec(inspected->transform.rotation) +
+                "  SCL " + compactVec(inspected->transform.scale),
+                1, 171, 205, 222);
         }
 
         buttons.clear();
