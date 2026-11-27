@@ -172,13 +172,13 @@ bool EditorUI::handleEvent(const SDL_Event& event) {
         break;
     }
 
-    // The scene view is intentionally a transparent ImGui window over the
-    // engine's 3D render. Its mouse area belongs to camera navigation.
-    if (isMouseEvent && viewportRect.valid &&
-        mouseX >= viewportRect.x && mouseX <= viewportRect.x + viewportRect.width &&
-        mouseY >= viewportRect.y && mouseY <= viewportRect.y + viewportRect.height) {
-        return false;
-    }
+    // Do not infer whether a click belongs to the scene from the last
+    // frame's viewport rectangle. Docking/layout changes can make that cached
+    // rectangle stale, causing the scene region to overlap other controls.
+    // Dear ImGui has already received the event above; let its current capture
+    // state decide whether the engine should also process it.
+    (void)mouseX;
+    (void)mouseY;
     return isMouseEvent ? io.WantCaptureMouse :
         (isKeyboardEvent ? io.WantCaptureKeyboard : false);
 }
