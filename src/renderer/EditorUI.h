@@ -195,14 +195,12 @@ public:
                 1, 171, 205, 222);
         }
 
-        if (renaming) {
-            fill(16, 174, width - 32, 16, 48, 89, 126);
-            text(22, 178, "TYPE NAME - ENTER SAVE / ESC CANCEL", 1, 255, 255, 255);
-        } else {
-            fill(16, 174, width - 32, 16, 36, 45, 58);
-            text(22, 178, "CLICK RENAME BELOW TO NAME OBJECT", 1, 171, 205, 222);
-        }
-        buttons.clear();\n        addButton(width, 161, "RENAME SELECTED", Action::RenameSelected);\n        int y = 200;
+        buttons.clear();
+        const std::string renameLabel = renaming ? "ENTER SAVE / ESC CANCEL" : "RENAME SELECTED";
+        fill(16, 174, width - 32, 18, renaming ? 48 : 36, renaming ? 89 : 45, renaming ? 126 : 58);
+        text(22, 179, renameLabel, 1, 235, 241, 248);
+        buttons.push_back({16, 174, width - 32, 18, renameLabel, Action::RenameSelected});
+        int y = 200;
         section(width, y, "CREATE");
         y += 23;
         addButton(width, y, "ADD CUBE", Action::SpawnCube);
