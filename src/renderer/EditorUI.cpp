@@ -128,7 +128,7 @@ void EditorUI::shutdown() {
 }
 
 bool EditorUI::handleEvent(const SDL_Event& event) {
-    if (!contextCreated || !sdlBackendReady) return false;
+    if (!isAvailable()) return false;
 
     ImGui_ImplSDL2_ProcessEvent(&event);
     if (!visible) return false;
@@ -525,8 +525,8 @@ void EditorUI::drawSceneViewport() {
         viewportRect.y = contentPosition.y - mainViewport->Pos.y;
         viewportRect.width = contentSize.x;
         viewportRect.height = contentSize.y;
-        viewportRect.framebufferScaleX = std::max(framebufferScale.x, 1.0f);
-        viewportRect.framebufferScaleY = std::max(framebufferScale.y, 1.0f);
+        viewportRect.framebufferScaleX = std::max(framebufferScale.x, 0.01f);
+        viewportRect.framebufferScaleY = std::max(framebufferScale.y, 0.01f);
         viewportRect.valid = contentSize.x > 1.0f && contentSize.y > 1.0f;
         viewportHovered = ImGui::IsWindowHovered(ImGuiHoveredFlags_RootAndChildWindows);
         viewportFocused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
