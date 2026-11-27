@@ -110,14 +110,21 @@ bool BufferManager::createDeviceLocalBuffer(const void* data, VkDeviceSize size,
 
     VkBuffer stagingBuffer = VK_NULL_HANDLE;
     VkDeviceMemory stagingMemory = VK_NULL_HANDLE;
+    VkMemoryPropertyFlags stagingProperties =
+        VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+    bool stagingMemoryIsCoherent = true;
+    if (findMemoryType(UINT32_MAX, stagingProperties) == UINT32_MAX) {
+        // Coherent host-visible memory is common but not guaranteed by Vulkan.
+        stagingProperties = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT;
+        stagingMemoryIsCoherent = false;
+    }
     if (!createBuffer(size, VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
-            VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
-            stagingBuffer, stagingMemory)) {
+            stagingProperties, stagingBuffer, stagingMemory)) {
         return false;
     }
 
     void* mapped = nullptr;
-    VkResult result = vkMapMemory(device, stagingMemory, 0, size, 0, &mapped);
+    VkResult result = vkMapMemory(device, stagingMemory, 0, VK_WHOLE_SIZE, 0, &mapped);
     if (result != VK_SUCCESS) {
         std::cerr << "vkMapMemory for staging buffer failed: " << result << '\n';
         vkDestroyBuffer(device, stagingBuffer, nullptr);
@@ -125,6 +132,21 @@ bool BufferManager::createDeviceLocalBuffer(const void* data, VkDeviceSize size,
         return false;
     }
     std::memcpy(mapped, data, static_cast<size_t>(size));
+    if (!stagingMemoryIsCoherent) {
+        VkMappedMemoryRange flushRange{};
+        flushRange.sType = VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE;
+        flushRange.memory = stagingMemory;
+        flushRange.offset = 0;
+        flushRange.size = VK_WHOLE_SIZE;
+        result = vkFlushMappedMemoryRanges(device, 1, &flushRange);
+        if (result != VK_SUCCESS) {
+            std::cerr << "Flushing non-coherent staging memory failed: " << result << '\n';
+            vkUnmapMemory(device, stagingMemory);
+            vkDestroyBuffer(device, stagingBuffer, nullptr);
+            vkFreeMemory(device, stagingMemory, nullptr);
+            return false;
+        }
+    }
     vkUnmapMemory(device, stagingMemory);
 
     if (!createBuffer(size, usage | VK_BUFFER_USAGE_TRANSFER_DST_BIT,
@@ -189,7 +211,7 @@ bool BufferManager::createDeviceLocalBuffer(const void* data, VkDeviceSize size,
 
 bool BufferManager::createCubeBuffers() {
     if (device == VK_NULL_HANDLE || vertexBuffer != VK_NULL_HANDLE || indexBuffer != VK_NULL_HANDLE) {
-        std::cerr << "BufferManager is not ready for cube buffer creation.\\n";
+        std::cerr << "BufferManager is not ready for cube buffer creation.\n";
         return false;
     }
 
@@ -255,7 +277,7 @@ bool BufferManager::createCubeBuffers() {
 bool BufferManager::createFloorBuffers() {
     if (device == VK_NULL_HANDLE || floorVertexBuffer != VK_NULL_HANDLE ||
         floorIndexBuffer != VK_NULL_HANDLE) {
-        std::cerr << "BufferManager is not ready for floor buffer creation.\\n";
+        std::cerr << "BufferManager is not ready for floor buffer creation.\n";
         return false;
     }
 
@@ -287,7 +309,7 @@ bool BufferManager::createFloorBuffers() {
 bool BufferManager::createSphereBuffers() {
     if (device == VK_NULL_HANDLE || sphereVertexBuffer != VK_NULL_HANDLE ||
         sphereIndexBuffer != VK_NULL_HANDLE) {
-        std::cerr << "BufferManager is not ready for sphere buffer creation.\\n";
+        std::cerr << "BufferManager is not ready for sphere buffer creation.\n";
         return false;
     }
 
@@ -418,12 +440,12 @@ bool BufferManager::createImportedBuffers(const std::vector<Vertex>& vertices,
     assetIndex = UINT32_MAX;
     if (device == VK_NULL_HANDLE || vertices.empty() || indices.empty() ||
         indices.size() > UINT32_MAX || importedMeshes.size() >= 4096) {
-        std::cerr << "Imported mesh upload rejected: invalid state, mesh data, or asset limit.\\n";
+        std::cerr << "Imported mesh upload rejected: invalid state, mesh data, or asset limit.\n";
         return false;
     }
     for (uint32_t index : indices) {
         if (index >= vertices.size()) {
-            std::cerr << "Imported mesh contains an out-of-range index.\\n";
+            std::cerr << "Imported mesh contains an out-of-range index.\n";
             return false;
         }
     }
