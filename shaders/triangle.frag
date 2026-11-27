@@ -51,7 +51,9 @@ void main() {
         float roughness = clamp(materialProperties.y, 0.05, 1.0);
         float metallic = clamp(materialProperties.z, 0.0, 1.0);
         float diffuse = max(dot(normal, lightDirection), 0.0);
-        vec3 halfwayDirection = normalize(lightDirection + normalize(viewDirection));
+        vec3 halfwayVector = lightDirection + normalize(viewDirection);
+        vec3 halfwayDirection = dot(halfwayVector, halfwayVector) > 0.0001
+            ? normalize(halfwayVector) : normal;
         float specularPower = mix(128.0, 4.0, roughness * roughness);
         float specularHighlight = pow(
             max(dot(normal, halfwayDirection), 0.0), specularPower);
