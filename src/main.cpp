@@ -92,7 +92,8 @@ int main() {
 
     if (!bufferManager.initialize(device.getPhysicalDevice(), device.getDevice(),
             device.getGraphicsQueue(), device.getGraphicsQueueFamilyIndex()) ||
-        !bufferManager.createCubeBuffers()) {
+        !bufferManager.createCubeBuffers() ||
+        !bufferManager.createFloorBuffers()) {
         std::cerr << "Failed to create GPU mesh buffers.\n";
         bufferManager.shutdown();
         resourceManager.shutdown();
@@ -397,16 +398,22 @@ int main() {
         scissor.extent = swapchainManager.getExtent();
         vkCmdSetScissor(commandBuffer, 0, 1, &scissor);
 
-        const VkBuffer vertexBuffers[] = { bufferManager.getVertexBuffer() };
-        constexpr VkDeviceSize vertexOffsets[] = { 0 };
-        vkCmdBindVertexBuffers(commandBuffer, 0, 1, vertexBuffers, vertexOffsets);
-        vkCmdBindIndexBuffer(commandBuffer, bufferManager.getIndexBuffer(), 0, VK_INDEX_TYPE_UINT32);
-
         const float aspect = static_cast<float>(swapchainManager.getExtent().width) /
             static_cast<float>(swapchainManager.getExtent().height);
         const Mat4 view = camera.viewMatrix();
         const Mat4 projection = Mat4::perspective(0.78539816339f, aspect, 0.1f, 100.0f);
         for (const SceneObject& object : scene.getObjects()) {
+            const bool isFloor = object.mesh == MeshType::Floor;
+            const VkBuffer vertexBuffer = isFloor ?
+                bufferManager.getFloorVertexBuffer() : bufferManager.getVertexBuffer();
+            const VkBuffer indexBuffer = isFloor ?
+                bufferManager.getFloorIndexBuffer() : bufferManager.getIndexBuffer();
+            const uint32_t indexCount = isFloor ?
+                bufferManager.getFloorIndexCount() : bufferManager.getIndexCount();
+            const VkDeviceSize vertexOffset = 0;
+            vkCmdBindVertexBuffers(commandBuffer, 0, 1, &vertexBuffer, &vertexOffset);
+            vkCmdBindIndexBuffer(commandBuffer, indexBuffer, 0, VK_INDEX_TYPE_UINT32);
+
             const Mat4 model = object.transform.modelMatrix();
             const Mat4 mvp = projection * view * model;
             std::array<float, 32> pushData{};
@@ -414,7 +421,7 @@ int main() {
             std::copy(model.values.begin(), model.values.end(), pushData.begin() + 16);
             vkCmdPushConstants(commandBuffer, pipelineLayout, VK_SHADER_STAGE_VERTEX_BIT,
                 0, static_cast<uint32_t>(sizeof(pushData)), pushData.data());
-            vkCmdDrawIndexed(commandBuffer, bufferManager.getIndexCount(), 1, 0, 0, 0);
+            vkCmdDrawIndexed(commandBuffer, indexCount, 1, 0, 0, 0);
         }
         vkCmdEndRenderPass(commandBuffer);
 
