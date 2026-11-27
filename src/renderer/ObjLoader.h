@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstddef>
 #include <fstream>
 #include <sstream>
 #include <string>
@@ -74,6 +75,7 @@ public:
         constexpr size_t maximumVertices = 3000000;
         constexpr size_t maximumIndices = 9000000;
         constexpr size_t maximumSourceAttributes = 3000000;
+        constexpr size_t maximumFaceVertices = 256;
         while (std::getline(file, line)) {
             ++lineNumber;
             std::istringstream stream(line);
@@ -119,8 +121,8 @@ public:
                 std::string part;
                 while (stream >> part) {
                     if (!part.empty() && part[0] == '#') break; // OBJ permits inline face comments.
-                    if (face.size() >= maximumVertices + 2) {
-                        mesh.error = "OBJ face exceeds Orion's polygon vertex limit at line " +
+                    if (face.size() >= maximumFaceVertices) {
+                        mesh.error = "OBJ face exceeds Orion's 256-vertex polygon limit at line " +
                             std::to_string(lineNumber);
                         return mesh;
                     }
@@ -164,7 +166,8 @@ public:
                     droppedAxis = 1;
                 if (std::abs(polygonNormal[2]) > std::abs(polygonNormal[droppedAxis]))
                     droppedAxis = 2;
-                if (std::abs(polygonNormal[droppedAxis]) < 1e-18) {
+                if (!std::isfinite(polygonNormal[droppedAxis]) ||
+                    std::abs(polygonNormal[droppedAxis]) <= std::numeric_limits<double>::min()) {
                     mesh.error = "Degenerate polygon at line " + std::to_string(lineNumber);
                     return mesh;
                 }
@@ -190,7 +193,9 @@ public:
                     maxV = std::max(maxV, point[1]);
                 }
                 const double projectedExtent = std::max(maxU - minU, maxV - minV);
-                const double epsilon = std::max(1e-30, projectedExtent * projectedExtent * 1e-12);
+                const double epsilon = std::max(
+                    std::numeric_limits<double>::min() * 1024.0,
+                    projectedExtent * projectedExtent * 1e-12);
                 auto cross2 = [](const std::array<double, 2>& a,
                                  const std::array<double, 2>& b,
                                  const std::array<double, 2>& c) {
@@ -278,7 +283,7 @@ public:
                         normalLength[0] * normalLength[0] +
                         normalLength[1] * normalLength[1] +
                         normalLength[2] * normalLength[2]);
-                    if (!std::isfinite(length) || length < 1e-12) {
+                    if (!std::isfinite(length) || length <= epsilon) {
                         mesh.error = "Degenerate or numerically invalid triangle at line " +
                             std::to_string(lineNumber);
                         return mesh;
