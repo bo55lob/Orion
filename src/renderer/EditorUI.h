@@ -201,8 +201,10 @@ public:
             const bool selected = i == scene.getSelectedIndex();
             if (selected) fill(18, listY - 2, width - 36, 18, 48, 89, 126);
             const std::string name = objects[i].name;
+            const std::string hierarchyPrefix = objects[i].parentIndex >= 0 ? "  > " : "  ";
             const std::string visibility = objects[i].visible ? "" : " HIDDEN";
-            text(24, listY, (selected ? "> " : "  ") + name + " #" + std::to_string(i) + visibility,
+            text(24, listY, (selected ? "> " : "  ") + hierarchyPrefix + name +
+                " #" + std::to_string(i) + visibility,
                 1, selected ? 255 : 195, selected ? 255 : 205, selected ? 255 : 220);
             listY += 21;
         }
@@ -216,9 +218,11 @@ public:
                     << value.x << "," << value.y << "," << value.z;
                 return out.str();
             };
-            text(22, 143, (renaming ? "NAME " + renameBuffer + "_" : "NAME " + inspected->name),
+            const std::string parentInfo = inspected->parentIndex >= 0
+                ? " CHILD OF #" + std::to_string(inspected->parentIndex) : " ROOT";
+            text(22, 143, (renaming ? "NAME " + renameBuffer + "_" : "NAME " + inspected->name) + parentInfo,
                 1, 171, 205, 222);
-            text(22, 154, "POS " + compactVec(inspected->transform.position),
+            text(22, 154, "LOCAL " + compactVec(inspected->transform.position),
                 1, 171, 205, 222);
             text(22, 165, "ROT " + compactVec(inspected->transform.rotation) +
                 "  SCL " + compactVec(inspected->transform.scale),
@@ -300,11 +304,11 @@ public:
         addButton(width, y, "FRAME SCENE", Action::FrameScene);
         addButton(width, y, "RESET CAMERA", Action::ResetCamera);
         y += 36;
-        addButton(width, y, cameraBookmarkValid[0] ? "SAVE VIEW 1" : "SAVE VIEW 1", Action::SaveView1);
-        addButton(width, y, cameraBookmarkValid[1] ? "SAVE VIEW 2" : "SAVE VIEW 2", Action::SaveView2);
+        addButton(width, y, "PARENT LAST -> CURRENT", Action::ParentPreviousToSelected);
+        addButton(width, y, "UNPARENT SELECTED", Action::UnparentSelected);
         y += 36;
-        addButton(width, y, cameraBookmarkValid[0] ? "LOAD VIEW 1" : "VIEW 1 EMPTY", Action::LoadView1);
-        addButton(width, y, cameraBookmarkValid[1] ? "LOAD VIEW 2" : "VIEW 2 EMPTY", Action::LoadView2);
+        addButton(width, y, "SELECT PARENT", Action::SelectParent);
+        addButton(width, y, "SELECT FIRST CHILD", Action::SelectChild);
         y += 36;
         const SceneObject* selectedForPhysics = scene.getSelectedObject();
         addButton(width, y,
@@ -347,7 +351,7 @@ private:
     enum class Action {
         ImportNextObj, ImportAllObj, ToggleSimulation, SpawnCube, SpawnSphere, SpawnCylinder, BuildCubeStack, BuildPillarPair, BuildArchway, BuildStairs, Duplicate, RenameSelected,
         SelectPrevious, SelectNext, DeleteSelected, ResetTransform, FocusSelected,
-        MoveLeft, MoveRight, MoveForward, MoveBack, RotateLeft, RotateRight, RotateX, RotateZ, ToggleSpin, FrameScene, ResetCamera, SaveView1, LoadView1, SaveView2, LoadView2,
+        MoveLeft, MoveRight, MoveForward, MoveBack, RotateLeft, RotateRight, RotateX, RotateZ, ToggleSpin, FrameScene, ResetCamera, ParentPreviousToSelected, UnparentSelected, SelectParent, SelectChild, SaveView1, LoadView1, SaveView2, LoadView2,
         TogglePhysics, DropObject, LaunchObject, ResetPhysics, ToggleVisibility, ShowAllObjects,
         ScaleDown, ScaleUp, CycleStepMode, SnapSelected, Undo, Redo, Save, Load, ResetScene, ToggleAnimation
     };
@@ -604,9 +608,10 @@ private:
             bool found = false;
             Vec3 minimum{0.0f, 0.0f, 0.0f};
             Vec3 maximum{0.0f, 0.0f, 0.0f};
-            for (const SceneObject& object : objects) {
+            for (size_t objectIndex = 0; objectIndex < objects.size(); ++objectIndex) {
+                const SceneObject& object = objects[objectIndex];
                 if (object.mesh == MeshType::Floor) continue;
-                const Vec3 p = object.transform.position;
+                const Vec3 p = scene.worldPosition(objectIndex);
                 if (!found) { minimum = maximum = p; found = true; }
                 else {
                     minimum.x = std::min(minimum.x, p.x); minimum.y = std::min(minimum.y, p.y); minimum.z = std::min(minimum.z, p.z);
@@ -647,12 +652,29 @@ private:
             }
             break;
         }
+        case Action::ParentPreviousToSelected:
+            history.record(scene);
+            setStatus(scene.parentPreviousSelectionToSelected()
+                ? "PREVIOUS SELECTION BECAME CHILD OF CURRENT OBJECT"
+                : "SELECT CHILD FIRST, THEN PARENT");
+            break;
+        case Action::UnparentSelected:
+            history.record(scene);
+            setStatus(scene.unparentSelected()
+                ? "OBJECT UNPARENTED - LOCAL TRANSFORM RETAINED" : "SELECTED OBJECT HAS NO PARENT");
+            break;
+        case Action::SelectParent:
+            setStatus(scene.selectParentOfSelected() ? "PARENT SELECTED" : "NO PARENT FOR SELECTED OBJECT");
+            break;
+        case Action::SelectChild:
+            setStatus(scene.selectFirstChildOfSelected() ? "FIRST CHILD SELECTED" : "NO CHILD OBJECTS FOUND");
+            break;
         case Action::FocusSelected: {
             const SceneObject* selected = scene.getSelectedObject();
             if (!selected || scene.getSelectedIndex() == 0) {
                 setStatus("SELECT AN OBJECT FIRST");
             } else {
-                camera.focusOn(selected->transform.position);
+                camera.focusOn(scene.worldPosition(scene.getSelectedIndex()));
                 setStatus("CAMERA FOCUSED");
             }
             break;
