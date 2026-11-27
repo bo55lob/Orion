@@ -23,6 +23,7 @@ struct SceneObject {
     Vec3 velocity{0.0f, 0.0f, 0.0f};
     bool physicsEnabled = false;
     bool visible = true;
+    std::string name;
 };
 
 class Scene {
@@ -41,6 +42,11 @@ public:
             {MeshType::Cylinder, {{2.7f, -0.1f, -1.5f}, {0.0f, 0.0f, 0.0f}, {0.9f, 1.1f, 0.9f}},
                 {0.0f, 0.45f, 0.0f}}
         };
+        std::array<int, 4> nameCounts{};
+        for (SceneObject& object : objects) {
+            const int meshIndex = static_cast<int>(object.mesh);
+            object.name = defaultName(object.mesh, ++nameCounts[static_cast<std::size_t>(meshIndex)]);
+        }
     }
 
     void setAnimationEnabled(bool enabled) { animationEnabled = enabled; }
@@ -57,7 +63,12 @@ public:
         if (mesh == MeshType::Cube) rotationSpeed = {0.35f, 0.6f, 0.2f};
         else if (mesh == MeshType::Sphere) rotationSpeed = {0.0f, 0.45f, 0.0f};
         else if (mesh == MeshType::Cylinder) rotationSpeed = {0.0f, 0.55f, 0.0f};
-        objects.push_back({mesh, transform, rotationSpeed});
+        SceneObject object{mesh, transform, rotationSpeed};
+        int ordinal = 1;
+        for (const SceneObject& existing : objects)
+            if (existing.mesh == mesh) ++ordinal;
+        object.name = defaultName(mesh, ordinal);
+        objects.push_back(std::move(object));
         selectedIndex = objects.size() - 1;
     }
 
@@ -79,6 +90,7 @@ public:
         if (selectedIndex == 0 || selectedIndex >= objects.size() || objects.size() >= 10000)
             return false;
         SceneObject copy = objects[selectedIndex];
+        copy.name += " COPY";
         copy.transform.position.x += 0.8f;
         copy.transform.position.z -= 0.35f;
         objects.push_back(copy);
@@ -102,6 +114,24 @@ public:
 
     void selectIndex(size_t index) {
         if (index < objects.size()) selectedIndex = index;
+    }
+
+    bool renameSelected(const std::string& requestedName) {
+        if (selectedIndex == 0 || selectedIndex >= objects.size()) return false;
+        std::string cleaned;
+        cleaned.reserve(std::min<std::size_t>(requestedName.size(), 32));
+        for (unsigned char ch : requestedName) {
+            if (cleaned.size() >= 32) break;
+            if ((ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') ||
+                (ch >= '0' && ch <= '9') || ch == ' ' || ch == '-')
+                cleaned.push_back(static_cast<char>(ch >= 'a' && ch <= 'z' ? ch - 'a' + 'A' : ch));
+        }
+        const auto first = cleaned.find_first_not_of(' ');
+        if (first == std::string::npos) return false;
+        const auto last = cleaned.find_last_not_of(' ');
+        cleaned = cleaned.substr(first, last - first + 1);
+        objects[selectedIndex].name = std::move(cleaned);
+        return true;
     }
 
     void moveSelected(Vec3 delta) {
@@ -249,7 +279,7 @@ public:
         unsigned int version = 0;
         size_t count = 0;
         if (!(file >> signature >> version) || signature != "ORION_SCENE" ||
-            (version < 1 || version > 3) ||
+            (version < 1 || version > 4) ||
             !(file >> count) || count == 0 || count > 10000) return false;
 
         std::vector<SceneObject> loaded;
@@ -273,8 +303,13 @@ public:
                 if (!(file >> visibleValue) || (visibleValue != 0 && visibleValue != 1)) return false;
                 object.visible = visibleValue == 1;
             }
+            if (version >= 4) {
+                if (!(file >> std::quoted(object.name))) return false;
+                if (object.name.size() > 32 || object.name.empty()) return false;
+            }
             if (meshValue < 0 || meshValue > static_cast<int>(MeshType::Cylinder)) return false;
             object.mesh = static_cast<MeshType>(meshValue);
+            if (version < 4) object.name = defaultName(object.mesh, static_cast<int>(i + 1));
             const float values[] = {
                 object.transform.position.x, object.transform.position.y, object.transform.position.z,
                 object.transform.rotation.x, object.transform.rotation.y, object.transform.rotation.z,
@@ -380,6 +415,13 @@ public:
     const std::vector<SceneObject>& getObjects() const { return objects; }
 
 private:
+    static std::string defaultName(MeshType mesh, int ordinal) {
+        const char* base = mesh == MeshType::Cube ? "CUBE" :
+            (mesh == MeshType::Sphere ? "SPHERE" :
+            (mesh == MeshType::Cylinder ? "CYLINDER" : "FLOOR"));
+        return std::string(base) + " " + std::to_string(ordinal);
+    }
+
     static Vec3 collisionHalfExtent(const SceneObject& object) {
         const float base = object.mesh == MeshType::Cube ? 0.5f : 1.0f;
         return {
