@@ -110,17 +110,17 @@ bool BufferManager::createDeviceLocalBuffer(const void* data, VkDeviceSize size,
 
     VkBuffer stagingBuffer = VK_NULL_HANDLE;
     VkDeviceMemory stagingMemory = VK_NULL_HANDLE;
-    VkMemoryPropertyFlags stagingProperties =
+    const VkMemoryPropertyFlags coherentProperties =
         VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
     bool stagingMemoryIsCoherent = true;
-    if (findMemoryType(UINT32_MAX, stagingProperties) == UINT32_MAX) {
-        // Coherent host-visible memory is common but not guaranteed by Vulkan.
-        stagingProperties = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT;
-        stagingMemoryIsCoherent = false;
-    }
     if (!createBuffer(size, VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
-            stagingProperties, stagingBuffer, stagingMemory)) {
-        return false;
+            coherentProperties, stagingBuffer, stagingMemory)) {
+        // A coherent type may exist on the device but not be compatible with
+        // this particular buffer's memoryTypeBits. Retry with host-visible memory.
+        stagingMemoryIsCoherent = false;
+        if (!createBuffer(size, VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+                VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT, stagingBuffer, stagingMemory))
+            return false;
     }
 
     void* mapped = nullptr;
