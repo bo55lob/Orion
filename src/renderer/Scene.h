@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <fstream>
 #include <iomanip>
 #include <string>
@@ -26,6 +27,8 @@ struct SceneObject {
     std::string name;
     std::string assetPath;
     int parentIndex = -1; // -1 means a root-level object; otherwise an index into Scene::objects.
+    uint32_t collisionLayer = 1u;
+    uint32_t collisionMask = 0xFFFFFFFFu;
 };
 
 class Scene {
@@ -153,6 +156,44 @@ public:
     size_t getSelectedIndex() const { return selectedIndex; }
 
     size_t getPreviousSelectedIndex() const { return previousSelectedIndex; }
+
+    int getSelectedCollisionLayerNumber() const {
+        if (selectedIndex >= objects.size()) return 0;
+        const uint32_t layer = objects[selectedIndex].collisionLayer;
+        for (int bit = 0; bit < 32; ++bit)
+            if (layer == (1u << bit)) return bit + 1;
+        return 0;
+    }
+
+    bool cycleSelectedCollisionLayer() {
+        if (selectedIndex == 0 || selectedIndex >= objects.size()) return false;
+        uint32_t current = objects[selectedIndex].collisionLayer;
+        int currentBit = -1;
+        for (int bit = 0; bit < 8; ++bit)
+            if (current == (1u << bit)) currentBit = bit;
+        objects[selectedIndex].collisionLayer = 1u << ((currentBit + 1) % 8);
+        return true;
+    }
+
+    bool toggleSelectedWorldCollision() {
+        if (selectedIndex == 0 || selectedIndex >= objects.size()) return false;
+        objects[selectedIndex].collisionMask ^= 1u;
+        return (objects[selectedIndex].collisionMask & 1u) != 0;
+    }
+
+    bool selectedCollidesWithWorld() const {
+        return selectedIndex < objects.size() &&
+            (objects[selectedIndex].collisionMask & 1u) != 0;
+    }
+
+    static bool collisionLayersAllow(const SceneObject& a, const SceneObject& b) {
+        return (a.collisionMask & b.collisionLayer) != 0 &&
+            (b.collisionMask & a.collisionLayer) != 0;
+    }
+
+    size_t getPhysicsBroadphaseCandidates() const { return physicsBroadphaseCandidates; }
+    size_t getPhysicsNarrowPhaseTests() const { return physicsNarrowPhaseTests; }
+    size_t getPhysicsResolvedCollisions() const { return physicsResolvedCollisions; }
 
     int getParentIndex(size_t index) const {
         return index < objects.size() ? objects[index].parentIndex : -1;
@@ -611,7 +652,7 @@ public:
     bool save(const char* path) const {
         std::ofstream file(path, std::ios::trunc);
         if (!file) return false;
-        file << std::setprecision(9) << "ORION_SCENE 6\n" << objects.size() << '\n';
+        file << std::setprecision(9) << "ORION_SCENE 7\n" << objects.size() << '\n';
         for (const SceneObject& object : objects) {
             file << static_cast<int>(object.mesh) << ' '
                  << object.transform.position.x << ' ' << object.transform.position.y << ' ' << object.transform.position.z << ' '
@@ -621,7 +662,8 @@ public:
                  << object.velocity.x << ' ' << object.velocity.y << ' ' << object.velocity.z << ' '
                  << (object.physicsEnabled ? 1 : 0) << ' '
                  << (object.visible ? 1 : 0) << ' ' << std::quoted(object.name) << ' ' << std::quoted(object.assetPath) << ' '
-                 << object.parentIndex << '\n';
+                 << object.parentIndex << ' ' << object.collisionLayer << ' '
+                 << object.collisionMask << '\n';
         }
         return file.good();
     }
@@ -632,7 +674,7 @@ public:
         unsigned int version = 0;
         size_t count = 0;
         if (!(file >> signature >> version) || signature != "ORION_SCENE" ||
-            (version < 1 || version > 6) ||
+            (version < 1 || version > 7) ||
             !(file >> count) || count == 0 || count > 10000) return false;
 
         std::vector<SceneObject> loaded;
@@ -662,6 +704,10 @@ public:
             }
             if (version >= 5 && !(file >> std::quoted(object.assetPath))) return false;
             if (version >= 6 && !(file >> object.parentIndex)) return false;
+            if (version >= 7 &&
+                !(file >> object.collisionLayer >> object.collisionMask)) return false;
+            if (object.collisionLayer == 0 ||
+                (object.collisionLayer & (object.collisionLayer - 1u)) != 0) return false;
             if (object.parentIndex < -1 ||
                 (object.parentIndex >= 0 && static_cast<size_t>(object.parentIndex) >= count) ||
                 object.parentIndex == static_cast<int>(i) ||
@@ -680,6 +726,7 @@ public:
             if (object.transform.scale.x <= 0.0f || object.transform.scale.y <= 0.0f ||
                 object.transform.scale.z <= 0.0f) return false;
             if (object.mesh == MeshType::Floor && object.physicsEnabled) return false;
+            if (object.parentIndex >= 0 && object.physicsEnabled) return false;
             if (object.parentIndex >= 0 && object.physicsEnabled) return false;
             loaded.push_back(object);
         }
@@ -735,23 +782,61 @@ public:
 
             const Vec3 half = collisionHalfExtent(object);
             const float restingHeight = floorTop + half.y;
-            if (object.transform.position.y < restingHeight) {
+            if (object.transform.position.y < restingHeight &&
+                !objects.empty() && collisionLayersAllow(object, objects[0])) {
                 object.transform.position.y = restingHeight;
                 object.velocity.y = std::abs(object.velocity.y) * restitution;
                 if (object.velocity.y < 0.65f) object.velocity.y = 0.0f;
             }
         }
 
-        // AABB collision response: simulated objects collide with static scene
-        // geometry and with one another. Resolve the smallest penetration axis
-        // to avoid objects remaining interpenetrating after a frame.
+        // Sweep-and-prune broadphase: sort object AABBs by their minimum
+        // world X coordinate, then only run the full 3D overlap test for pairs
+        // whose X intervals overlap. This avoids the previous unconditional
+        // all-pairs scan in sparse scenes.
+        physicsBroadphaseCandidates = 0;
+        physicsNarrowPhaseTests = 0;
+        physicsResolvedCollisions = 0;
+        std::vector<std::size_t> sweepOrder;
+        sweepOrder.reserve(objects.size() > 1 ? objects.size() - 1 : 0);
+        bool hasDynamicObjects = false;
         for (std::size_t i = 1; i < objects.size(); ++i) {
-            SceneObject& a = objects[i];
-            if (!a.physicsEnabled) continue;
-            for (std::size_t j = 1; j < objects.size(); ++j) {
-                if (i == j) continue;
-                SceneObject& b = objects[j];
-                if (b.physicsEnabled && j < i) continue;
+            if (objects[i].physicsEnabled) hasDynamicObjects = true;
+            sweepOrder.push_back(i);
+        }
+        if (hasDynamicObjects) {
+            std::sort(sweepOrder.begin(), sweepOrder.end(), [&](std::size_t a, std::size_t b) {
+                const float minA = objects[a].transform.position.x - collisionHalfExtent(objects[a]).x;
+                const float minB = objects[b].transform.position.x - collisionHalfExtent(objects[b]).x;
+                return minA == minB ? a < b : minA < minB;
+            });
+        }
+
+        for (std::size_t orderA = 0; hasDynamicObjects && orderA < sweepOrder.size(); ++orderA) {
+            const std::size_t firstIndex = sweepOrder[orderA];
+            const SceneObject& first = objects[firstIndex];
+            const float firstMaxX = first.transform.position.x + collisionHalfExtent(first).x;
+            for (std::size_t orderB = orderA + 1; orderB < sweepOrder.size(); ++orderB) {
+                const std::size_t secondIndex = sweepOrder[orderB];
+                const SceneObject& second = objects[secondIndex];
+                const float secondMinX = second.transform.position.x - collisionHalfExtent(second).x;
+                if (secondMinX > firstMaxX) break;
+                if (!first.physicsEnabled && !second.physicsEnabled) continue;
+
+                ++physicsBroadphaseCandidates;
+                std::size_t aIndex = firstIndex;
+                std::size_t bIndex = secondIndex;
+                if (first.physicsEnabled && second.physicsEnabled) {
+                    aIndex = std::min(firstIndex, secondIndex);
+                    bIndex = std::max(firstIndex, secondIndex);
+                } else if (!first.physicsEnabled) {
+                    aIndex = secondIndex;
+                    bIndex = firstIndex;
+                }
+                SceneObject& a = objects[aIndex];
+                SceneObject& b = objects[bIndex];
+                if (!collisionLayersAllow(a, b)) continue;
+                ++physicsNarrowPhaseTests;
 
                 const Vec3 halfA = collisionHalfExtent(a);
                 const Vec3 halfB = collisionHalfExtent(b);
@@ -764,6 +849,7 @@ public:
                 const float overlapY = halfA.y + halfB.y - std::abs(delta.y);
                 const float overlapZ = halfA.z + halfB.z - std::abs(delta.z);
                 if (overlapX <= 0.0f || overlapY <= 0.0f || overlapZ <= 0.0f) continue;
+                ++physicsResolvedCollisions;
 
                 const bool bDynamic = b.physicsEnabled;
                 if (overlapY <= overlapX && overlapY <= overlapZ) {
@@ -814,6 +900,9 @@ private:
     std::vector<SceneObject> objects;
     size_t selectedIndex = 1;
     size_t previousSelectedIndex = 0;
+    size_t physicsBroadphaseCandidates = 0;
+    size_t physicsNarrowPhaseTests = 0;
+    size_t physicsResolvedCollisions = 0;
     bool animationEnabled = true;
     bool simulationPaused = false;
     bool singleStepRequested = false;
