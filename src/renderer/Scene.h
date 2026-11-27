@@ -53,11 +53,13 @@ public:
         else if (mesh == MeshType::Sphere) rotationSpeed = {0.0f, 0.45f, 0.0f};
         else if (mesh == MeshType::Cylinder) rotationSpeed = {0.0f, 0.55f, 0.0f};
         objects.push_back({mesh, transform, rotationSpeed});
+        selectedIndex = objects.size() - 1;
     }
 
     bool removeLastObject() {
         if (objects.size() <= 1) return false; // Keep the floor.
         objects.pop_back();
+        if (selectedIndex >= objects.size()) selectedIndex = objects.size() > 1 ? objects.size() - 1 : 0;
         return true;
     }
 
@@ -137,6 +139,8 @@ public:
                 object.rotationSpeed.x, object.rotationSpeed.y, object.rotationSpeed.z
             };
             for (float value : values) if (!std::isfinite(value)) return false;
+            if (object.transform.scale.x <= 0.0f || object.transform.scale.y <= 0.0f ||
+                object.transform.scale.z <= 0.0f) return false;
             loaded.push_back(object);
         }
         if (loaded.front().mesh != MeshType::Floor) return false;
