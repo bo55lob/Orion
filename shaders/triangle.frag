@@ -5,6 +5,11 @@ layout(location = 1) in vec3 worldNormal;
 layout(location = 2) in vec3 worldPosition;
 layout(location = 0) out vec4 outColor;
 
+float checkerPattern(vec2 coordinate, float tileSize) {
+    vec2 cell = floor(coordinate / tileSize);
+    return mod(cell.x + cell.y, 2.0);
+}
+
 void main() {
     vec3 normal = normalize(worldNormal);
     vec3 lightDirection = normalize(vec3(-0.45, 0.85, 0.55));
@@ -12,8 +17,6 @@ void main() {
     float ambient = 0.22;
     vec3 litColor = vertexColor * (ambient + diffuse * 0.78);
 
-    // The floor has a distinctive dark teal albedo. Shade a world-space grid
-    // onto it so the grid remains stable while the camera moves.
     bool isFloor = vertexColor.r < 0.23 && vertexColor.g < 0.31 &&
                    vertexColor.b < 0.36 && normal.y > 0.98;
     if (isFloor) {
@@ -29,6 +32,17 @@ void main() {
 
         litColor = mix(litColor, vec3(0.30, 0.43, 0.48), minorLine * 0.42);
         litColor = mix(litColor, vec3(0.43, 0.57, 0.61), majorLine * 0.62);
+    } else {
+        // Triplanar-style procedural checkers: project onto the two axes
+        // perpendicular to the face normal so the pattern follows each face.
+        vec3 blendWeights = pow(abs(normal), vec3(8.0));
+        blendWeights /= max(blendWeights.x + blendWeights.y + blendWeights.z, 0.0001);
+        float checkX = checkerPattern(worldPosition.yz, 0.28);
+        float checkY = checkerPattern(worldPosition.xz, 0.28);
+        float checkZ = checkerPattern(worldPosition.xy, 0.28);
+        float checker = dot(vec3(checkX, checkY, checkZ), blendWeights);
+        float pattern = mix(0.84, 1.08, checker);
+        litColor *= pattern;
     }
 
     outColor = vec4(litColor, 1.0);
