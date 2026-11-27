@@ -65,10 +65,13 @@ public:
     // be interpreted as input for the Vulkan viewport.
     bool handleEvent(const SDL_Event& event) {
         if (!available) return false;
-        const Uint32 eventWindow = event.type == SDL_MOUSEBUTTONDOWN ||
-            event.type == SDL_MOUSEBUTTONUP || event.type == SDL_MOUSEMOTION
-            ? event.button.windowID
-            : (event.type == SDL_WINDOWEVENT ? event.window.windowID : 0);
+        Uint32 eventWindow = 0;
+        if (event.type == SDL_MOUSEBUTTONDOWN || event.type == SDL_MOUSEBUTTONUP)
+            eventWindow = event.button.windowID;
+        else if (event.type == SDL_MOUSEMOTION)
+            eventWindow = event.motion.windowID;
+        else if (event.type == SDL_WINDOWEVENT)
+            eventWindow = event.window.windowID;
         if (eventWindow != windowId) return false;
 
         if (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_CLOSE) {
