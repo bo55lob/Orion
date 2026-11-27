@@ -134,13 +134,17 @@ public:
             return true;
         }
         if (event.type == SDL_MOUSEWHEEL) {
-            if (mouseX >= 12 && mouseX < 428 && mouseY >= 68 && mouseY < 138) {
+            int currentWidth = 0, currentHeight = 0;
+            SDL_GetWindowSize(window, &currentWidth, &currentHeight);
+            if (mouseX >= 12 && mouseX < currentWidth - 12 &&
+                mouseY >= 68 && mouseY < 138) {
                 const int direction = event.wheel.y > 0 ? -1 : (event.wheel.y < 0 ? 1 : 0);
                 const size_t maxFirst = scene.getObjectCount() > 2 ? scene.getObjectCount() - 2 : 0;
                 if (direction < 0 && hierarchyFirst > 0) --hierarchyFirst;
                 else if (direction > 0 && hierarchyFirst < maxFirst) ++hierarchyFirst;
                 draw();
-            } else if (mouseX >= 12 && mouseX < 428 && mouseY >= 228) {
+            } else if (mouseX >= 12 && mouseX < currentWidth - 12 &&
+                mouseY >= 228 && mouseY < currentHeight - 80) {
                 panelScroll = std::clamp(panelScroll - event.wheel.y * 48, 0, maxPanelScroll);
                 draw();
             }
