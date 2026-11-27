@@ -37,11 +37,10 @@ public:
         std::vector<VkQueueFamilyProperties> families(familyCount);
         vkGetPhysicalDeviceQueueFamilyProperties(physicalDevice, &familyCount, families.data());
         timestampValidBits = families[graphicsQueueFamilyIndex].timestampValidBits;
-        if (timestampValidBits == 0 && properties.limits.timestampComputeAndGraphics == VK_FALSE) {
+        if (timestampValidBits == 0) {
             std::cout << "GPU timestamp profiling unsupported by the graphics queue.\n";
             return true;
         }
-        if (timestampValidBits == 0) timestampValidBits = 64;
 
         VkQueryPoolCreateInfo createInfo{};
         createInfo.sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO;
