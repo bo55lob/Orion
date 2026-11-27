@@ -3,7 +3,7 @@
 layout(location = 0) in vec3 vertexColor;
 layout(location = 1) in vec3 worldNormal;
 layout(location = 2) in vec3 worldPosition;
-layout(location = 3) in vec3 materialProperties;
+layout(location = 3) in vec4 materialProperties;
 layout(location = 4) in vec3 viewDirection;
 layout(location = 0) out vec4 outColor;
 
