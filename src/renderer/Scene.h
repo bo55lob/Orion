@@ -38,6 +38,27 @@ public:
 
     bool isAnimationEnabled() const { return animationEnabled; }
 
+    void addObject(MeshType mesh, Vec3 position) {
+        Transform transform;
+        transform.position = position;
+        transform.scale = mesh == MeshType::Cube
+            ? Vec3{0.7f, 0.7f, 0.7f}
+            : Vec3{1.0f, 1.0f, 1.0f};
+        Vec3 rotationSpeed{0.0f, 0.0f, 0.0f};
+        if (mesh == MeshType::Cube) rotationSpeed = {0.35f, 0.6f, 0.2f};
+        else if (mesh == MeshType::Sphere) rotationSpeed = {0.0f, 0.45f, 0.0f};
+        else if (mesh == MeshType::Cylinder) rotationSpeed = {0.0f, 0.55f, 0.0f};
+        objects.push_back({mesh, transform, rotationSpeed});
+    }
+
+    bool removeLastObject() {
+        if (objects.size() <= 1) return false; // Keep the floor.
+        objects.pop_back();
+        return true;
+    }
+
+    size_t getObjectCount() const { return objects.size(); }
+
     void update(float deltaSeconds) {
         if (!animationEnabled) return;
         for (SceneObject& object : objects) {
