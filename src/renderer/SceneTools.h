@@ -83,7 +83,9 @@ private:
                 !sameVec(left[i].transform.position, right[i].transform.position) ||
                 !sameVec(left[i].transform.rotation, right[i].transform.rotation) ||
                 !sameVec(left[i].transform.scale, right[i].transform.scale) ||
-                !sameVec(left[i].rotationSpeed, right[i].rotationSpeed)) return false;
+                !sameVec(left[i].rotationSpeed, right[i].rotationSpeed) ||
+                !sameVec(left[i].velocity, right[i].velocity) ||
+                left[i].physicsEnabled != right[i].physicsEnabled) return false;
         }
         return true;
     }
