@@ -214,6 +214,10 @@ public:
         addButton(width, y, "SCALE DOWN", Action::ScaleDown);
         addButton(width, y, "SCALE UP", Action::ScaleUp);
         y += 28;
+        const char* stepLabel = stepMode == 0 ? "STEP: FINE" :
+            (stepMode == 1 ? "STEP: NORMAL" : "STEP: LARGE");
+        addButton(width, y, stepLabel, Action::CycleStepMode);
+        y += 28;
 
         section(width, y, "HISTORY & SCENE");
         y += 23;
@@ -240,7 +244,7 @@ private:
         SelectPrevious, SelectNext, DeleteSelected, ResetTransform, FocusSelected,
         MoveLeft, MoveRight, MoveForward, MoveBack, RotateLeft, RotateRight, RotateX, RotateZ, ToggleSpin, FrameScene, ResetCamera,
         TogglePhysics, DropObject, LaunchObject, ResetPhysics,
-        ScaleDown, ScaleUp, Undo, Redo, Save, Load, ResetScene, ToggleAnimation
+        ScaleDown, ScaleUp, CycleStepMode, Undo, Redo, Save, Load, ResetScene, ToggleAnimation
     };
 
     struct Button { int x, y, w, h; std::string label; Action action; };
@@ -255,6 +259,7 @@ private:
     int mouseX = -1, mouseY = -1;
     std::string status = "READY";
     std::vector<Button> buttons;
+    int stepMode = 1; // 0=fine, 1=normal, 2=large
 
     static std::string meshName(MeshType mesh) {
         switch (mesh) {
@@ -359,8 +364,9 @@ private:
     }
 
     void execute(Action action) {
-        constexpr float moveStep = 0.25f;
-        constexpr float turnStep = 0.15f;
+        const float moveStep = stepMode == 0 ? 0.05f : (stepMode == 1 ? 0.25f : 0.75f);
+        const float turnStep = stepMode == 0 ? 0.035f : (stepMode == 1 ? 0.15f : 0.45f);
+        const float scaleStep = stepMode == 0 ? 0.02f : (stepMode == 1 ? 0.08f : 0.25f);
         switch (action) {
         case Action::SpawnCube:
         case Action::SpawnSphere:
@@ -479,8 +485,13 @@ private:
                 setStatus(scene.resetSelectedPhysics() ? "PHYSICS RESET" : "RESET FAILED");
             }
             break;
-        case Action::ScaleDown: history.record(scene); scene.scaleSelected(-0.08f); setStatus("SCALED DOWN"); break;
-        case Action::ScaleUp: history.record(scene); scene.scaleSelected(0.08f); setStatus("SCALED UP"); break;
+        case Action::ScaleDown: history.record(scene); scene.scaleSelected(-scaleStep); setStatus("SCALED DOWN"); break;
+        case Action::ScaleUp: history.record(scene); scene.scaleSelected(scaleStep); setStatus("SCALED UP"); break;
+        case Action::CycleStepMode:
+            stepMode = (stepMode + 1) % 3;
+            setStatus(stepMode == 0 ? "FINE TRANSFORM STEPS" :
+                (stepMode == 1 ? "NORMAL TRANSFORM STEPS" : "LARGE TRANSFORM STEPS"));
+            break;
         case Action::Undo: setStatus(history.undo(scene) ? "UNDO COMPLETE" : "NOTHING TO UNDO"); break;
         case Action::Redo: setStatus(history.redo(scene) ? "REDO COMPLETE" : "NOTHING TO REDO"); break;
         case Action::Save: setStatus(scene.save("orion_scene.txt") ? "SCENE SAVED" : "SAVE FAILED"); break;
