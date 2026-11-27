@@ -68,7 +68,7 @@ public:
         return requested;
     }
     bool consumeLoadRequest() {
-        const requested = loadRequested;
+        const bool requested = loadRequested;
         loadRequested = false;
         return requested;
     }
