@@ -136,7 +136,7 @@ public:
         y += 36;
         addButton(width, y, "ADD CYLINDER", Action::SpawnCylinder);
         addButton(width, y, "DUPLICATE", Action::Duplicate);
-        y += 43;
+        y += 28;
 
         section(width, y, "SELECTION");
         y += 23;
@@ -145,7 +145,7 @@ public:
         y += 36;
         addButton(width, y, "DELETE OBJECT", Action::DeleteSelected);
         addButton(width, y, "RESET TRANSFORM", Action::ResetTransform);
-        y += 43;
+        y += 28;
 
         section(width, y, "TRANSFORM");
         y += 23;
@@ -155,6 +155,9 @@ public:
         addButton(width, y, "MOVE FORWARD", Action::MoveForward);
         addButton(width, y, "MOVE BACK", Action::MoveBack);
         y += 36;
+        addButton(width, y, "ROTATE -Y", Action::RotateLeft);
+        addButton(width, y, "ROTATE +Y", Action::RotateRight);
+        y += 36;
         const SceneObject* selectedForPhysics = scene.getSelectedObject();
         addButton(width, y,
             selectedForPhysics && selectedForPhysics->physicsEnabled ? "PHYSICS OFF" : "PHYSICS ON",
@@ -163,7 +166,7 @@ public:
         y += 36;
         addButton(width, y, "SCALE DOWN", Action::ScaleDown);
         addButton(width, y, "SCALE UP", Action::ScaleUp);
-        y += 43;
+        y += 28;
 
         section(width, y, "HISTORY & SCENE");
         y += 23;
