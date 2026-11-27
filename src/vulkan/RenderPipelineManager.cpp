@@ -126,7 +126,7 @@ VkPipeline RenderPipelineManager::createRenderPipeline(
 
     VkVertexInputBindingDescription vertexBinding{};
     vertexBinding.binding = 0;
-    vertexBinding.stride = sizeof(Vertex);
+    vertexBinding.stride = static_cast<uint32_t>(sizeof(Vertex));
     vertexBinding.inputRate = VK_VERTEX_INPUT_RATE_VERTEX;
 
     VkVertexInputAttributeDescription vertexAttributes[2]{};
