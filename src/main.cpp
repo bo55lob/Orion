@@ -414,7 +414,7 @@ int main() {
               << "Ctrl+F5 manually reloads compiled SPIR-V shaders. Rebuild shader sources while Orion runs for automatic hot reload.\n"
               << "Ctrl+Shift+X/Y/Z aligns the selected object to the matching world origin axis. Ctrl+Shift+R resets rotation; Ctrl+Shift+S resets scale.\n"
               << "Ctrl+Shift+M mirrors across world X; Ctrl+Shift+N mirrors across world Z. Ctrl+Shift+T rotates 90 degrees. Ctrl+Shift+D creates a four-copy row.\n"
-              << "Ctrl+Alt+G creates a 3x3 grid; Ctrl+Alt+V creates a vertical stack; Ctrl+Alt+R creates a radial array. Ctrl+Alt+F stops selected motion. F1 validates scene data.\n"
+              << "Ctrl+Alt+G creates a 3x3 grid; Ctrl+Alt+V creates a vertical stack; Ctrl+Alt+R creates a radial array. Ctrl+Alt+F stops selected motion.\n"
               << "F10 shows/hides the editor. Viewport navigation: WASD, right mouse to look, wheel to change FOV, Shift to sprint, R to reset camera, Escape to release mouse or exit.\n";
 
     auto recreateSwapchain = [&]() -> bool {
@@ -1074,8 +1074,8 @@ int main() {
         for (size_t objectIndex = 0; objectIndex < scene.getObjects().size(); ++objectIndex) {
             const SceneObject& object = scene.getObjects()[objectIndex];
             if (!scene.isVisibleInHierarchy(objectIndex)) continue;
-            const Vec3 worldPosition = scene.worldPosition(objectIndex);
             const Mat4 world = scene.worldMatrix(objectIndex);
+            const Vec3 worldPosition{world.values[12], world.values[13], world.values[14]};
             if (object.mesh != MeshType::Floor &&
                 !sphereInsideFrustum(frustumPlanes, worldPosition,
                     objectBoundingRadius(object, world))) {
@@ -1108,7 +1108,7 @@ int main() {
             vkCmdBindVertexBuffers(commandBuffer, 0, 1, &vertexBuffer, &vertexOffset);
             vkCmdBindIndexBuffer(commandBuffer, indexBuffer, 0, VK_INDEX_TYPE_UINT32);
 
-            const Mat4 model = scene.worldMatrix(objectIndex);
+            const Mat4& model = world;
             const Mat4 mvp = projection * view * model;
             std::array<float, 32> pushData{};
             std::copy(mvp.values.begin(), mvp.values.end(), pushData.begin());
