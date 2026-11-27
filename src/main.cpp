@@ -120,6 +120,7 @@ int main() {
     }
 
     const std::vector<VkCommandBuffer> commandBuffers = commandBufferPool.getAllCommandBuffers();
+    std::vector<VkFence> imagesInFlight(swapchainManager.getSwapchainImages().size(), VK_NULL_HANDLE);
     std::cout << "Vulkan surface and swapchain initialised.\n";
     std::cout << "Orion is rendering a clear-colour frame. Close the window to exit.\n";
 
@@ -161,6 +162,7 @@ int main() {
             std::cerr << "Swapchain recreation failed.\n";
             return false;
         }
+        imagesInFlight.assign(swapchainManager.getSwapchainImages().size(), VK_NULL_HANDLE);
         framebufferResized = false;
         return true;
     };
@@ -202,10 +204,23 @@ int main() {
         }
         const bool acquireSuboptimal = result == VK_SUBOPTIMAL_KHR;
 
+        if (imageIndex >= imagesInFlight.size()) {
+            std::cerr << "Vulkan returned a swapchain image index outside the tracked range.\n";
+            break;
+        }
+        if (imagesInFlight[imageIndex] != VK_NULL_HANDLE &&
+            vkWaitForFences(device.getDevice(), 1, &imagesInFlight[imageIndex],
+                VK_TRUE, UINT64_MAX) != VK_SUCCESS) {
+            std::cerr << "Waiting for a swapchain image's previous frame failed.\n";
+            break;
+        }
+
         if (vkResetFences(device.getDevice(), 1, &inFlightFences[currentFrame]) != VK_SUCCESS) {
             std::cerr << "vkResetFences failed.\n";
             break;
         }
+
+        imagesInFlight[imageIndex] = inFlightFences[currentFrame];
 
         VkCommandBuffer commandBuffer = commandBuffers[currentFrame];
         if (vkResetCommandBuffer(commandBuffer, 0) != VK_SUCCESS) {
