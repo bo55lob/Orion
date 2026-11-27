@@ -227,6 +227,106 @@ public:
         for (SceneObject& object : objects) object.visible = true;
     }
 
+    bool isolateSelected() {
+        if (selectedIndex == 0 || selectedIndex >= objects.size()) return false;
+        for (size_t i = 1; i < objects.size(); ++i)
+            objects[i].visible = (i == selectedIndex);
+        if (!objects.empty()) objects[0].visible = true;
+        return true;
+    }
+
+    void invertObjectVisibility() {
+        for (size_t i = 1; i < objects.size(); ++i)
+            objects[i].visible = !objects[i].visible;
+    }
+
+    bool groundSelected() {
+        if (selectedIndex == 0 || selectedIndex >= objects.size()) return false;
+        SceneObject& object = objects[selectedIndex];
+        object.transform.position.y = -0.83f + collisionHalfExtent(object).y;
+        object.velocity = {0.0f, 0.0f, 0.0f};
+        return true;
+    }
+
+    bool alignSelectedToOriginX() {
+        if (selectedIndex == 0 || selectedIndex >= objects.size()) return false;
+        objects[selectedIndex].transform.position.x = 0.0f;
+        return true;
+    }
+
+    bool alignSelectedToOriginY() {
+        if (selectedIndex == 0 || selectedIndex >= objects.size()) return false;
+        objects[selectedIndex].transform.position.y = 0.0f;
+        return true;
+    }
+
+    bool alignSelectedToOriginZ() {
+        if (selectedIndex == 0 || selectedIndex >= objects.size()) return false;
+        objects[selectedIndex].transform.position.z = 0.0f;
+        return true;
+    }
+
+    bool resetSelectedRotation() {
+        if (selectedIndex == 0 || selectedIndex >= objects.size()) return false;
+        objects[selectedIndex].transform.rotation = {0.0f, 0.0f, 0.0f};
+        return true;
+    }
+
+    bool resetSelectedScale() {
+        if (selectedIndex == 0 || selectedIndex >= objects.size()) return false;
+        objects[selectedIndex].transform.scale = objects[selectedIndex].mesh == MeshType::Cube
+            ? Vec3{0.7f, 0.7f, 0.7f} : Vec3{1.0f, 1.0f, 1.0f};
+        return true;
+    }
+
+    bool mirrorSelectedAcrossX() {
+        if (selectedIndex == 0 || selectedIndex >= objects.size()) return false;
+        SceneObject& object = objects[selectedIndex];
+        object.transform.position.x = -object.transform.position.x;
+        object.transform.rotation.y = -object.transform.rotation.y;
+        object.transform.rotation.z = -object.transform.rotation.z;
+        return true;
+    }
+
+    bool mirrorSelectedAcrossZ() {
+        if (selectedIndex == 0 || selectedIndex >= objects.size()) return false;
+        SceneObject& object = objects[selectedIndex];
+        object.transform.position.z = -object.transform.position.z;
+        object.transform.rotation.x = -object.transform.rotation.x;
+        object.transform.rotation.y = -object.transform.rotation.y;
+        return true;
+    }
+
+    bool rotateSelectedQuarterTurn() {
+        if (selectedIndex == 0 || selectedIndex >= objects.size()) return false;
+        constexpr float halfPi = 1.570796327f;
+        objects[selectedIndex].transform.rotation.y += halfPi;
+        return true;
+    }
+
+    size_t createSelectedArray(size_t copies, Vec3 offset) {
+        if (selectedIndex == 0 || selectedIndex >= objects.size() || copies == 0 ||
+            objects.size() + copies > 10000) return 0;
+        const SceneObject source = objects[selectedIndex];
+        const size_t available = 10000 - objects.size();
+        if (copies > available) copies = available;
+        for (size_t i = 1; i <= copies; ++i) {
+            SceneObject copy = source;
+            copy.transform.position.x += offset.x * static_cast<float>(i);
+            copy.transform.position.y += offset.y * static_cast<float>(i);
+            copy.transform.position.z += offset.z * static_cast<float>(i);
+            const std::string suffix = " " + std::to_string(i + 1);
+            if (copy.name.size() + suffix.size() > 32)
+                copy.name.resize(32 - suffix.size());
+            copy.name += suffix;
+            copy.velocity = {0.0f, 0.0f, 0.0f};
+            copy.physicsEnabled = false;
+            objects.push_back(std::move(copy));
+        }
+        selectedIndex = objects.size() - 1;
+        return copies;
+    }
+
     bool toggleSelectedPhysics() {
         if (selectedIndex == 0 || selectedIndex >= objects.size()) return false;
         SceneObject& object = objects[selectedIndex];
