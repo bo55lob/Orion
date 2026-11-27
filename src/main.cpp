@@ -16,6 +16,7 @@
 #include "renderer/Math.h"
 #include "renderer/Transform.h"
 #include "renderer/Camera.h"
+#include "renderer/Scene.h"
 #include "window/WindowManager.h"
 
 namespace {
@@ -193,6 +194,7 @@ int main() {
     bool mouseCaptured = false;
     uint32_t currentFrame = 0;
     Camera camera;
+    Scene scene;
     Uint64 previousFrameTime = SDL_GetTicks64();
 
     std::cout << "Controls: WASD move, Space/Ctrl up/down, hold right mouse to look, Escape releases mouse, close window to exit.\\n";
@@ -268,6 +270,7 @@ int main() {
         const float deltaSeconds = std::min(
             static_cast<float>(frameStart - previousFrameTime) / 1000.0f, 0.05f);
         previousFrameTime = frameStart;
+        scene.update(deltaSeconds);
 
         SDL_Event event{};
         while (SDL_PollEvent(&event)) {
@@ -399,18 +402,12 @@ int main() {
         vkCmdBindVertexBuffers(commandBuffer, 0, 1, vertexBuffers, vertexOffsets);
         vkCmdBindIndexBuffer(commandBuffer, bufferManager.getIndexBuffer(), 0, VK_INDEX_TYPE_UINT32);
 
-        const float elapsedSeconds = static_cast<float>(SDL_GetTicks64()) / 1000.0f;
         const float aspect = static_cast<float>(swapchainManager.getExtent().width) /
             static_cast<float>(swapchainManager.getExtent().height);
         const Mat4 view = camera.viewMatrix();
         const Mat4 projection = Mat4::perspective(0.78539816339f, aspect, 0.1f, 100.0f);
-        const std::array<Transform, 3> transforms{{
-            {{-1.35f, 0.0f, 0.0f}, {elapsedSeconds * 0.55f, elapsedSeconds * 0.8f, 0.0f}, {0.72f, 0.72f, 0.72f}},
-            {{ 0.0f, 0.0f, 0.0f}, {elapsedSeconds * 0.3f, -elapsedSeconds * 0.65f, elapsedSeconds * 0.15f}, {1.0f, 1.0f, 1.0f}},
-            {{ 1.35f, 0.0f, 0.0f}, {-elapsedSeconds * 0.45f, elapsedSeconds * 0.5f, 0.0f}, {0.72f, 0.72f, 0.72f}}
-        }};
-        for (const Transform& transform : transforms) {
-            const Mat4 model = transform.modelMatrix();
+        for (const SceneObject& object : scene.getObjects()) {
+            const Mat4 model = object.transform.modelMatrix();
             const Mat4 mvp = projection * view * model;
             std::array<float, 32> pushData{};
             std::copy(mvp.values.begin(), mvp.values.end(), pushData.begin());
