@@ -637,9 +637,11 @@ void EditorUI::drawInspector() {
         return;
     }
 
-    if (nameBufferSelection != selectedIndex) {
+    if (nameBufferSelection != selectedIndex ||
+        (nameBufferOriginal != selected->name && !ImGui::IsAnyItemActive())) {
         nameBuffer.fill('\0');
         std::strncpy(nameBuffer.data(), selected->name.c_str(), nameBuffer.size() - 1);
+        nameBufferOriginal = selected->name;
         nameBufferSelection = selectedIndex;
     }
 
@@ -656,6 +658,7 @@ void EditorUI::drawInspector() {
         setStatus(scene.renameSelected(nameBuffer.data())
             ? "OBJECT RENAMED" : "NAME NOT CHANGED");
         nameBufferSelection = static_cast<size_t>(-1);
+        nameBufferOriginal.clear();
     }
     if (protectedObject) ImGui::EndDisabled();
 
