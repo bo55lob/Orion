@@ -85,7 +85,8 @@ private:
                 !sameVec(left[i].transform.scale, right[i].transform.scale) ||
                 !sameVec(left[i].rotationSpeed, right[i].rotationSpeed) ||
                 !sameVec(left[i].velocity, right[i].velocity) ||
-                left[i].physicsEnabled != right[i].physicsEnabled) return false;
+                left[i].physicsEnabled != right[i].physicsEnabled ||
+                left[i].visible != right[i].visible) return false;
         }
         return true;
     }
@@ -251,7 +252,7 @@ namespace SceneDiagnostics {
         std::ofstream file(path, std::ios::out | std::ios::trunc);
         if (!file) return false;
         file << "index,mesh,selected,pos_x,pos_y,pos_z,rot_x,rot_y,rot_z,"
-                "scale_x,scale_y,scale_z,spin_x,spin_y,spin_z,animated,physics_enabled\n";
+                "scale_x,scale_y,scale_z,spin_x,spin_y,spin_z,animated,physics_enabled,visible\n";
         file << std::fixed << std::setprecision(6);
         const auto& objects = scene.getObjects();
         for (std::size_t i = 0; i < objects.size(); ++i) {
@@ -271,7 +272,8 @@ namespace SceneDiagnostics {
                  << object.rotationSpeed.y << ','
                  << object.rotationSpeed.z << ','
                  << (isAnimated(object) ? "true" : "false") << ','
-                 << (object.physicsEnabled ? "true" : "false") << '\n';
+                 << (object.physicsEnabled ? "true" : "false") << ','
+                 << (object.visible ? "true" : "false") << '\n';
         }
         file.flush();
         return file.good();
