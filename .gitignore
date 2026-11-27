@@ -51,6 +51,8 @@ vulkan_mem_alloc_cache/
 local/
 config.local.json
 settings.local.json
+orion_editor.ini
+imgui.ini
 
 # IDE workspace files
 *.code-workspace
