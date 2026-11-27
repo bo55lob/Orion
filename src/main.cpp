@@ -31,6 +31,55 @@
 namespace {
 constexpr uint32_t MAX_FRAMES_IN_FLIGHT = 2;
 constexpr Uint64 TARGET_FRAME_TIME_MS = 1000 / 60;
+
+struct FrustumPlane {
+    float x, y, z, w;
+};
+
+std::array<FrustumPlane, 6> extractFrustumPlanes(const Mat4& viewProjection) {
+    const auto& m = viewProjection.values;
+    auto row = [&](int r, float sign) {
+        return FrustumPlane{
+            m[3] + sign * m[r],
+            m[7] + sign * m[4 + r],
+            m[11] + sign * m[8 + r],
+            m[15] + sign * m[12 + r]
+        };
+    };
+    // Vulkan clip depth is 0..w, so the near plane is row 2, not row 3 + row 2.
+    return {{
+        row(0, 1.0f), row(0, -1.0f),
+        row(1, 1.0f), row(1, -1.0f),
+        {m[2], m[6], m[10], m[14]},
+        row(2, -1.0f)
+    }};
+}
+
+float objectBoundingRadius(const SceneObject& object) {
+    float baseRadius = 0.9f;
+    switch (object.mesh) {
+    case MeshType::Floor: return 0.0f; // Large ground plane is intentionally not culled.
+    case MeshType::Cube: baseRadius = 0.9f; break;
+    case MeshType::Sphere: baseRadius = 1.1f; break;
+    case MeshType::Cylinder: baseRadius = 1.1f; break;
+    case MeshType::Imported: baseRadius = 1.8f; break; // Imported meshes are normalized on load.
+    }
+    const Vec3 scale = object.transform.scale;
+    return baseRadius * std::max({std::abs(scale.x), std::abs(scale.y), std::abs(scale.z)});
+}
+
+bool sphereInsideFrustum(const std::array<FrustumPlane, 6>& planes,
+                         Vec3 center, float radius) {
+    for (const FrustumPlane& plane : planes) {
+        const float normalLength = std::sqrt(
+            plane.x * plane.x + plane.y * plane.y + plane.z * plane.z);
+        const float signedDistance = plane.x * center.x + plane.y * center.y +
+            plane.z * center.z + plane.w;
+        if (normalLength > 0.000001f && signedDistance < -radius * normalLength)
+            return false;
+    }
+    return true;
+}
 }
 
 int main() {
@@ -763,8 +812,16 @@ int main() {
         constexpr float degreesToRadians = 0.017453292519943295f;
         const Mat4 projection = Mat4::perspective(
             fieldOfViewDegrees * degreesToRadians, aspect, 0.1f, 100.0f);
+        const auto frustumPlanes = extractFrustumPlanes(projection * view);
+        size_t frustumCulledObjects = 0;
         for (const SceneObject& object : scene.getObjects()) {
             if (!object.visible) continue;
+            if (object.mesh != MeshType::Floor &&
+                !sphereInsideFrustum(frustumPlanes, object.transform.position,
+                    objectBoundingRadius(object))) {
+                ++frustumCulledObjects;
+                continue;
+            }
             const bool isFloor = object.mesh == MeshType::Floor;
             const bool isSphere = object.mesh == MeshType::Sphere;
             const bool isCylinder = object.mesh == MeshType::Cylinder;
@@ -887,6 +944,7 @@ int main() {
             }
             diagnostics
                 << " | Visible " << visibleObjects << "/" << scene.getObjectCount()
+                << " | Culled " << frustumCulledObjects
                 << " | Assets " << importedMeshPaths.size()
                 << " | " << (scene.isSimulationPaused() ? "PAUSED" : "SIM")
                 << " | Selected " << scene.getSelectedIndex()
