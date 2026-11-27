@@ -1181,6 +1181,9 @@ int main() {
                 << " | Culled " << frustumCulledObjects
                 << " | Draws " << renderedDrawCalls
                 << " | Tris " << renderedTriangles
+                << " | Phys " << scene.getPhysicsBroadphaseCandidates()
+                << "/" << scene.getPhysicsNarrowPhaseTests()
+                << "/" << scene.getPhysicsResolvedCollisions()
                 << " | Assets " << importedMeshPaths.size()
                 << " | " << (scene.isSimulationPaused() ? "PAUSED" : "SIM")
                 << " | Selected " << scene.getSelectedIndex()
