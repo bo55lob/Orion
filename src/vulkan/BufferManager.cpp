@@ -5,6 +5,7 @@
 #include <iostream>
 #include <cmath>
 #include <limits>
+#include <vector>
 
 bool BufferManager::initialize(VkPhysicalDevice selectedPhysicalDevice,
     VkDevice logicalDevice, VkQueue queue, uint32_t queueFamilyIndex) {
@@ -346,6 +347,76 @@ bool BufferManager::createSphereBuffers() {
     return true;
 }
 
+
+
+bool BufferManager::createCylinderBuffers() {
+    if (device == VK_NULL_HANDLE || cylinderVertexBuffer != VK_NULL_HANDLE ||
+        cylinderIndexBuffer != VK_NULL_HANDLE) {
+        std::cerr << "BufferManager is not ready for cylinder buffer creation.\n";
+        return false;
+    }
+    constexpr uint32_t slices = 32;
+    constexpr float pi = 3.14159265359f;
+    std::vector<Vertex> vertices;
+    std::vector<uint32_t> indices;
+    vertices.reserve((slices + 1) * 4 + 2);
+    indices.reserve(slices * 12);
+    for (uint32_t i = 0; i <= slices; ++i) {
+        const float angle = 2.0f * pi * static_cast<float>(i) / static_cast<float>(slices);
+        const float x = std::cos(angle);
+        const float z = std::sin(angle);
+        const float tint = 0.5f + 0.5f * x;
+        vertices.push_back({{0.5f * x, -0.5f, 0.5f * z},
+            {0.25f + 0.45f * tint, 0.55f + 0.25f * (1.0f - tint), 0.85f}, {x, 0.0f, z}});
+        vertices.push_back({{0.5f * x, 0.5f, 0.5f * z},
+            {0.25f + 0.45f * tint, 0.55f + 0.25f * (1.0f - tint), 0.85f}, {x, 0.0f, z}});
+    }
+    for (uint32_t i = 0; i < slices; ++i) {
+        const uint32_t bottom = i * 2;
+        const uint32_t top = bottom + 1;
+        const uint32_t nextBottom = bottom + 2;
+        const uint32_t nextTop = bottom + 3;
+        indices.insert(indices.end(), {bottom, nextBottom, top, top, nextBottom, nextTop});
+    }
+    const uint32_t bottomCenter = static_cast<uint32_t>(vertices.size());
+    vertices.push_back({{0.0f, -0.5f, 0.0f}, {0.2f, 0.4f, 0.7f}, {0.0f, -1.0f, 0.0f}});
+    const uint32_t topCenter = static_cast<uint32_t>(vertices.size());
+    vertices.push_back({{0.0f, 0.5f, 0.0f}, {0.2f, 0.4f, 0.7f}, {0.0f, 1.0f, 0.0f}});
+    const uint32_t bottomRing = static_cast<uint32_t>(vertices.size());
+    for (uint32_t i = 0; i < slices; ++i) {
+        const float angle = 2.0f * pi * static_cast<float>(i) / static_cast<float>(slices);
+        const float x = std::cos(angle), z = std::sin(angle);
+        vertices.push_back({{0.5f * x, -0.5f, 0.5f * z}, {0.18f, 0.36f, 0.62f}, {0.0f, -1.0f, 0.0f}});
+    }
+    const uint32_t topRing = static_cast<uint32_t>(vertices.size());
+    for (uint32_t i = 0; i < slices; ++i) {
+        const float angle = 2.0f * pi * static_cast<float>(i) / static_cast<float>(slices);
+        const float x = std::cos(angle), z = std::sin(angle);
+        vertices.push_back({{0.5f * x, 0.5f, 0.5f * z}, {0.3f, 0.52f, 0.78f}, {0.0f, 1.0f, 0.0f}});
+    }
+    for (uint32_t i = 0; i < slices; ++i) {
+        const uint32_t next = (i + 1) % slices;
+        indices.insert(indices.end(), {bottomCenter, bottomRing + next, bottomRing + i});
+        indices.insert(indices.end(), {topCenter, topRing + i, topRing + next});
+    }
+    if (!createDeviceLocalBuffer(vertices.data(), vertices.size() * sizeof(Vertex),
+            VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, cylinderVertexBuffer, cylinderVertexMemory)) return false;
+    if (!createDeviceLocalBuffer(indices.data(), indices.size() * sizeof(uint32_t),
+            VK_BUFFER_USAGE_INDEX_BUFFER_BIT, cylinderIndexBuffer, cylinderIndexMemory)) {
+        vkDestroyBuffer(device, cylinderVertexBuffer, nullptr);
+        vkFreeMemory(device, cylinderVertexMemory, nullptr);
+        cylinderVertexBuffer = VK_NULL_HANDLE;
+        cylinderVertexMemory = VK_NULL_HANDLE;
+        return false;
+    }
+    cylinderIndexCount = static_cast<uint32_t>(indices.size());
+    return true;
+}
+
+VkBuffer BufferManager::getCylinderVertexBuffer() const { return cylinderVertexBuffer; }
+VkBuffer BufferManager::getCylinderIndexBuffer() const { return cylinderIndexBuffer; }
+uint32_t BufferManager::getCylinderIndexCount() const { return cylinderIndexCount; }
+
 VkBuffer BufferManager::getSphereVertexBuffer() const { return sphereVertexBuffer; }
 VkBuffer BufferManager::getSphereIndexBuffer() const { return sphereIndexBuffer; }
 uint32_t BufferManager::getSphereIndexCount() const { return sphereIndexCount; }
@@ -360,6 +431,10 @@ uint32_t BufferManager::getIndexCount() const { return indexCount; }
 
 void BufferManager::shutdown() {
     if (device != VK_NULL_HANDLE) {
+        if (cylinderIndexBuffer != VK_NULL_HANDLE) vkDestroyBuffer(device, cylinderIndexBuffer, nullptr);
+        if (cylinderIndexMemory != VK_NULL_HANDLE) vkFreeMemory(device, cylinderIndexMemory, nullptr);
+        if (cylinderVertexBuffer != VK_NULL_HANDLE) vkDestroyBuffer(device, cylinderVertexBuffer, nullptr);
+        if (cylinderVertexMemory != VK_NULL_HANDLE) vkFreeMemory(device, cylinderVertexMemory, nullptr);
         if (sphereIndexBuffer != VK_NULL_HANDLE) vkDestroyBuffer(device, sphereIndexBuffer, nullptr);
         if (sphereIndexMemory != VK_NULL_HANDLE) vkFreeMemory(device, sphereIndexMemory, nullptr);
         if (sphereVertexBuffer != VK_NULL_HANDLE) vkDestroyBuffer(device, sphereVertexBuffer, nullptr);
@@ -382,6 +457,11 @@ void BufferManager::shutdown() {
     indexCount = 0;
     floorIndexCount = 0;
     sphereIndexCount = 0;
+    cylinderIndexCount = 0;
+    cylinderIndexBuffer = VK_NULL_HANDLE;
+    cylinderIndexMemory = VK_NULL_HANDLE;
+    cylinderVertexBuffer = VK_NULL_HANDLE;
+    cylinderVertexMemory = VK_NULL_HANDLE;
     sphereIndexBuffer = VK_NULL_HANDLE;
     sphereIndexMemory = VK_NULL_HANDLE;
     sphereVertexBuffer = VK_NULL_HANDLE;
