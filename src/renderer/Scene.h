@@ -172,6 +172,14 @@ public:
         return true;
     }
 
+    bool resetSelectedPhysics() {
+        if (selectedIndex == 0 || selectedIndex >= objects.size()) return false;
+        SceneObject& object = objects[selectedIndex];
+        object.physicsEnabled = false;
+        object.velocity = {0.0f, 0.0f, 0.0f};
+        return true;
+    }
+
     void toggleSelectedAnimation() {
         if (selectedIndex == 0 || selectedIndex >= objects.size()) return;
         Vec3& speed = objects[selectedIndex].rotationSpeed;
@@ -304,7 +312,6 @@ public:
                 if (overlapX <= 0.0f || overlapY <= 0.0f || overlapZ <= 0.0f) continue;
 
                 const bool bDynamic = b.physicsEnabled;
-                const float totalWeight = bDynamic ? 2.0f : 1.0f;
                 if (overlapY <= overlapX && overlapY <= overlapZ) {
                     const float sign = delta.y >= 0.0f ? 1.0f : -1.0f;
                     a.transform.position.y += sign * overlapY * (bDynamic ? 0.5f : 1.0f);
@@ -326,7 +333,6 @@ public:
                     if (a.velocity.z * sign < 0.0f) a.velocity.z = std::abs(a.velocity.z) * 0.45f * sign;
                     if (bDynamic && b.velocity.z * sign > 0.0f) b.velocity.z = -std::abs(b.velocity.z) * 0.45f * sign;
                 }
-                (void)totalWeight;
             }
         }
     }
