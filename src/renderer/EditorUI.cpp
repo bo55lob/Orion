@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cctype>
 #include <cstring>
 #include <filesystem>
 #include <iomanip>
@@ -575,8 +576,35 @@ void EditorUI::drawHierarchy() {
         }
 
         ImGui::Separator();
-        for (size_t i = 0; i < objects.size(); ++i) {
-            if (objects[i].parentIndex < 0) drawHierarchyNode(i, children);
+        ImGui::SetNextItemWidth(-1.0f);
+        ImGui::InputTextWithHint("##HierarchySearch", "Search objects by name or type...", hierarchySearch.data(), hierarchySearch.size());
+        if (hierarchySearch[0] != '\0') {
+            std::string query(hierarchySearch.data());
+            std::transform(query.begin(), query.end(), query.begin(),
+                [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+            size_t matches = 0;
+            for (size_t i = 0; i < objects.size(); ++i) {
+                const SceneObject& object = objects[i];
+                std::string searchable = object.name + " " +
+                    (object.mesh == MeshType::Floor ? "world floor" :
+                    object.mesh == MeshType::Cube ? "cube" :
+                    object.mesh == MeshType::Sphere ? "sphere" :
+                    object.mesh == MeshType::Cylinder ? "cylinder" : "imported mesh");
+                std::transform(searchable.begin(), searchable.end(), searchable.begin(),
+                    [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+                if (searchable.find(query) == std::string::npos) continue;
+                ++matches;
+                ImGui::PushID(static_cast<int>(i));
+                if (ImGui::Selectable(object.name.c_str(), i == scene.getSelectedIndex()))
+                    scene.selectIndex(i);
+                ImGui::PopID();
+            }
+            if (matches == 0) ImGui::TextDisabled("No matching objects.");
+            ImGui::TextDisabled("%zu matches", matches);
+        } else {
+            for (size_t i = 0; i < objects.size(); ++i) {
+                if (objects[i].parentIndex < 0) drawHierarchyNode(i, children);
+            }
         }
     }
     ImGui::End();
