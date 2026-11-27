@@ -324,16 +324,16 @@ int main() {
                 event.key.keysym.sym == SDLK_DELETE) {
                 if (scene.removeSelected())
                     std::cout << "Deleted selected object. Scene objects: "
-                              << scene.getObjectCount() << '\\n';
+                              << scene.getObjectCount() << '\n';
                 else
-                    std::cout << "Select a non-floor object before deleting.\\n";
+                    std::cout << "Select a non-floor object before deleting.\n";
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 event.key.keysym.sym == SDLK_d && (event.key.keysym.mod & KMOD_CTRL)) {
                 if (scene.duplicateSelected())
                     std::cout << "Duplicated object; the copy is now selected. Scene objects: "
-                              << scene.getObjectCount() << '\\n';
+                              << scene.getObjectCount() << '\n';
                 else
-                    std::cout << "Cannot duplicate the floor or exceed the scene object limit.\\n";
+                    std::cout << "Cannot duplicate the floor or exceed the scene object limit.\n";
             } else if (event.type == SDL_MOUSEWHEEL) {
                 fieldOfViewDegrees = std::clamp(
                     fieldOfViewDegrees - static_cast<float>(event.wheel.y) * 3.0f,
