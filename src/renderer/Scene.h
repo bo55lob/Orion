@@ -20,6 +20,8 @@ struct SceneObject {
     MeshType mesh = MeshType::Cube;
     Transform transform;
     Vec3 rotationSpeed{0.0f, 0.0f, 0.0f};
+    Vec3 velocity{0.0f, 0.0f, 0.0f};
+    bool physicsEnabled = false;
 };
 
 class Scene {
@@ -143,6 +145,23 @@ public:
         scale.z = std::clamp(scale.z + amount.z, 0.15f, 4.0f);
     }
 
+    bool toggleSelectedPhysics() {
+        if (selectedIndex == 0 || selectedIndex >= objects.size()) return false;
+        SceneObject& object = objects[selectedIndex];
+        object.physicsEnabled = !object.physicsEnabled;
+        object.velocity = {0.0f, 0.0f, 0.0f};
+        return object.physicsEnabled;
+    }
+
+    bool dropSelectedObject() {
+        if (selectedIndex == 0 || selectedIndex >= objects.size()) return false;
+        SceneObject& object = objects[selectedIndex];
+        object.transform.position.y += 2.5f;
+        object.velocity = {0.0f, 0.0f, 0.0f};
+        object.physicsEnabled = true;
+        return true;
+    }
+
     void toggleSelectedAnimation() {
         if (selectedIndex == 0 || selectedIndex >= objects.size()) return;
         Vec3& speed = objects[selectedIndex].rotationSpeed;
@@ -158,13 +177,15 @@ public:
     bool save(const char* path) const {
         std::ofstream file(path, std::ios::trunc);
         if (!file) return false;
-        file << std::setprecision(9) << "ORION_SCENE 1\n" << objects.size() << '\n';
+        file << std::setprecision(9) << "ORION_SCENE 2\n" << objects.size() << '\n';
         for (const SceneObject& object : objects) {
             file << static_cast<int>(object.mesh) << ' '
                  << object.transform.position.x << ' ' << object.transform.position.y << ' ' << object.transform.position.z << ' '
                  << object.transform.rotation.x << ' ' << object.transform.rotation.y << ' ' << object.transform.rotation.z << ' '
                  << object.transform.scale.x << ' ' << object.transform.scale.y << ' ' << object.transform.scale.z << ' '
-                 << object.rotationSpeed.x << ' ' << object.rotationSpeed.y << ' ' << object.rotationSpeed.z << '\n';
+                 << object.rotationSpeed.x << ' ' << object.rotationSpeed.y << ' ' << object.rotationSpeed.z << ' '
+                 << object.velocity.x << ' ' << object.velocity.y << ' ' << object.velocity.z << ' '
+                 << (object.physicsEnabled ? 1 : 0) << '\n';
         }
         return file.good();
     }
@@ -174,7 +195,8 @@ public:
         std::string signature;
         unsigned int version = 0;
         size_t count = 0;
-        if (!(file >> signature >> version) || signature != "ORION_SCENE" || version != 1 ||
+        if (!(file >> signature >> version) || signature != "ORION_SCENE" ||
+            (version != 1 && version != 2) ||
             !(file >> count) || count == 0 || count > 10000) return false;
 
         std::vector<SceneObject> loaded;
@@ -187,17 +209,25 @@ public:
                 >> object.transform.rotation.x >> object.transform.rotation.y >> object.transform.rotation.z
                 >> object.transform.scale.x >> object.transform.scale.y >> object.transform.scale.z
                 >> object.rotationSpeed.x >> object.rotationSpeed.y >> object.rotationSpeed.z)) return false;
+            if (version >= 2) {
+                int physicsValue = 0;
+                if (!(file >> object.velocity.x >> object.velocity.y >> object.velocity.z >> physicsValue) ||
+                    (physicsValue != 0 && physicsValue != 1)) return false;
+                object.physicsEnabled = physicsValue == 1;
+            }
             if (meshValue < 0 || meshValue > static_cast<int>(MeshType::Cylinder)) return false;
             object.mesh = static_cast<MeshType>(meshValue);
             const float values[] = {
                 object.transform.position.x, object.transform.position.y, object.transform.position.z,
                 object.transform.rotation.x, object.transform.rotation.y, object.transform.rotation.z,
                 object.transform.scale.x, object.transform.scale.y, object.transform.scale.z,
-                object.rotationSpeed.x, object.rotationSpeed.y, object.rotationSpeed.z
+                object.rotationSpeed.x, object.rotationSpeed.y, object.rotationSpeed.z,
+                object.velocity.x, object.velocity.y, object.velocity.z
             };
             for (float value : values) if (!std::isfinite(value)) return false;
             if (object.transform.scale.x <= 0.0f || object.transform.scale.y <= 0.0f ||
                 object.transform.scale.z <= 0.0f) return false;
+            if (object.mesh == MeshType::Floor && object.physicsEnabled) return false;
             loaded.push_back(object);
         }
         if (loaded.front().mesh != MeshType::Floor) return false;
@@ -211,11 +241,36 @@ public:
     }
 
     void update(float deltaSeconds) {
-        if (!animationEnabled) return;
+        const float dt = std::clamp(deltaSeconds, 0.0f, 0.05f);
+        if (animationEnabled) {
+            for (SceneObject& object : objects) {
+                object.transform.rotation.x += object.rotationSpeed.x * dt;
+                object.transform.rotation.y += object.rotationSpeed.y * dt;
+                object.transform.rotation.z += object.rotationSpeed.z * dt;
+            }
+        }
+
+        // Lightweight rigid-body vertical simulation with gravity and a
+        // damped bounce against the protected floor. Physics is independent
+        // of the scene's decorative spin toggle.
+        constexpr float gravity = 9.81f;
+        constexpr float floorTop = -0.83f;
+        constexpr float restitution = 0.68f;
         for (SceneObject& object : objects) {
-            object.transform.rotation.x += object.rotationSpeed.x * deltaSeconds;
-            object.transform.rotation.y += object.rotationSpeed.y * deltaSeconds;
-            object.transform.rotation.z += object.rotationSpeed.z * deltaSeconds;
+            if (!object.physicsEnabled || object.mesh == MeshType::Floor) continue;
+            object.velocity.y -= gravity * dt;
+            object.transform.position.y += object.velocity.y * dt;
+
+            float halfHeight = 0.5f;
+            if (object.mesh == MeshType::Sphere || object.mesh == MeshType::Cylinder)
+                halfHeight = 1.0f;
+            halfHeight *= object.transform.scale.y;
+            const float restingHeight = floorTop + halfHeight;
+            if (object.transform.position.y < restingHeight) {
+                object.transform.position.y = restingHeight;
+                object.velocity.y = std::abs(object.velocity.y) * restitution;
+                if (object.velocity.y < 0.65f) object.velocity.y = 0.0f;
+            }
         }
     }
 
