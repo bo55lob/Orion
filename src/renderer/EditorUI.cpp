@@ -124,6 +124,7 @@ void EditorUI::shutdown() {
     graphicsQueueFamilyIndex = UINT32_MAX;
     viewportFocused = false;
     viewportHovered = false;
+    viewportRect.valid = false;
 }
 
 bool EditorUI::handleEvent(const SDL_Event& event) {
@@ -165,8 +166,9 @@ bool EditorUI::handleEvent(const SDL_Event& event) {
 
     // The scene view is intentionally a transparent ImGui window over the
     // engine's 3D render. Its mouse area belongs to camera navigation.
-    if (isMouseEvent && mouseX >= viewportMinX && mouseX <= viewportMaxX &&
-        mouseY >= viewportMinY && mouseY <= viewportMaxY) {
+    if (isMouseEvent && viewportRect.valid &&
+        mouseX >= viewportRect.x && mouseX <= viewportRect.x + viewportRect.width &&
+        mouseY >= viewportRect.y && mouseY <= viewportRect.y + viewportRect.height) {
         return false;
     }
     return isMouseEvent ? io.WantCaptureMouse :
@@ -177,7 +179,7 @@ void EditorUI::beginFrame(float frameDeltaSeconds) {
     deltaSeconds = std::clamp(frameDeltaSeconds, 0.0f, 0.1f);
     viewportFocused = false;
     viewportHovered = false;
-    viewportMinX = viewportMinY = viewportMaxX = viewportMaxY = -1.0f;
+    viewportRect.valid = false;
     if (!isAvailable() || !visible) return;
 
     ImGui_ImplVulkan_NewFrame();
@@ -517,10 +519,15 @@ void EditorUI::drawSceneViewport() {
 
         const ImVec2 contentPosition = ImGui::GetCursorScreenPos();
         const ImVec2 contentSize = ImGui::GetContentRegionAvail();
-        viewportMinX = contentPosition.x;
-        viewportMinY = contentPosition.y;
-        viewportMaxX = contentPosition.x + contentSize.x;
-        viewportMaxY = contentPosition.y + contentSize.y;
+        const ImGuiViewport* mainViewport = ImGui::GetMainViewport();
+        const ImVec2 framebufferScale = ImGui::GetIO().DisplayFramebufferScale;
+        viewportRect.x = contentPosition.x - mainViewport->Pos.x;
+        viewportRect.y = contentPosition.y - mainViewport->Pos.y;
+        viewportRect.width = contentSize.x;
+        viewportRect.height = contentSize.y;
+        viewportRect.framebufferScaleX = std::max(framebufferScale.x, 1.0f);
+        viewportRect.framebufferScaleY = std::max(framebufferScale.y, 1.0f);
+        viewportRect.valid = contentSize.x > 1.0f && contentSize.y > 1.0f;
         viewportHovered = ImGui::IsWindowHovered(ImGuiHoveredFlags_RootAndChildWindows);
         viewportFocused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
 
@@ -529,6 +536,7 @@ void EditorUI::drawSceneViewport() {
             ImGui::TextDisabled("F10 toggles the editor. ESC releases camera capture.");
         }
     } else {
+        viewportRect.valid = false;
         viewportFocused = false;
         viewportHovered = false;
     }
