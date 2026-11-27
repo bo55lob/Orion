@@ -19,14 +19,14 @@ public:
         : scene(scene), history(history), camera(camera) {
         window = SDL_CreateWindow("Orion Editor",
             SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-            440, 760, SDL_WINDOW_RESIZABLE);
+            440, 900, SDL_WINDOW_RESIZABLE);
         if (window) {
             renderer = SDL_CreateRenderer(window, -1,
                 SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
             if (!renderer) renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_SOFTWARE);
         }
         if (window && renderer) {
-            SDL_SetWindowMinimumSize(window, 380, 600);
+            SDL_SetWindowMinimumSize(window, 380, 760);
             windowId = SDL_GetWindowID(window);
             available = true;
             setStatus("READY - SELECT AN OBJECT");
