@@ -209,6 +209,12 @@ public:
         y += 36;
         addButton(width, y, "ADD CYLINDER", Action::SpawnCylinder);
         addButton(width, y, "DUPLICATE", Action::Duplicate);
+        y += 36;
+        addButton(width, y, "CUBE STACK", Action::BuildCubeStack);
+        addButton(width, y, "PILLAR PAIR", Action::BuildPillarPair);
+        y += 36;
+        addButton(width, y, "ARCHWAY", Action::BuildArchway);
+        addButton(width, y, "STAIRS", Action::BuildStairs);
         y += 22;
 
         section(width, y, "SELECTION");
@@ -289,7 +295,7 @@ public:
 
 private:
     enum class Action {
-        SpawnCube, SpawnSphere, SpawnCylinder, Duplicate, RenameSelected,
+        SpawnCube, SpawnSphere, SpawnCylinder, BuildCubeStack, BuildPillarPair, BuildArchway, BuildStairs, Duplicate, RenameSelected,
         SelectPrevious, SelectNext, DeleteSelected, ResetTransform, FocusSelected,
         MoveLeft, MoveRight, MoveForward, MoveBack, RotateLeft, RotateRight, RotateX, RotateZ, ToggleSpin, FrameScene, ResetCamera, SaveView1, LoadView1, SaveView2, LoadView2,
         TogglePhysics, DropObject, LaunchObject, ResetPhysics, ToggleVisibility, ShowAllObjects,
@@ -416,6 +422,42 @@ private:
         buttons.push_back({x, y, buttonWidth, 29, label, action});
     }
 
+    void buildPrefab(Action action) {
+        const Vec3 forward = camera.forward();
+        const Vec3 right = camera.right();
+        const Vec3 anchor{
+            camera.position.x + forward.x * 4.0f,
+            -0.45f,
+            camera.position.z + forward.z * 4.0f
+        };
+        auto at = [&](float x, float y, float z) {
+            return Vec3{
+                anchor.x + right.x * x + forward.x * z,
+                anchor.y + y,
+                anchor.z + right.z * x + forward.z * z
+            };
+        };
+        history.record(scene);
+        if (action == Action::BuildCubeStack) {
+            for (int i = 0; i < 4; ++i)
+                scene.addObject(MeshType::Cube, at(0.0f, 0.45f + i * 0.9f, 0.0f), {0.42f, 0.42f, 0.42f});
+            setStatus("FOUR-CUBE STACK CREATED");
+        } else if (action == Action::BuildPillarPair) {
+            scene.addObject(MeshType::Cylinder, at(-0.8f, 0.35f, 0.0f), {0.28f, 1.0f, 0.28f});
+            scene.addObject(MeshType::Cylinder, at(0.8f, 0.35f, 0.0f), {0.28f, 1.0f, 0.28f});
+            setStatus("PILLAR PAIR CREATED");
+        } else if (action == Action::BuildArchway) {
+            scene.addObject(MeshType::Cube, at(-0.8f, 0.45f, 0.0f), {0.25f, 0.9f, 0.3f});
+            scene.addObject(MeshType::Cube, at(0.8f, 0.45f, 0.0f), {0.25f, 0.9f, 0.3f});
+            scene.addObject(MeshType::Cube, at(0.0f, 1.35f, 0.0f), {1.05f, 0.22f, 0.32f});
+            setStatus("ARCHWAY CREATED");
+        } else {
+            for (int i = 0; i < 5; ++i)
+                scene.addObject(MeshType::Cube, at(0.0f, 0.22f + i * 0.42f, -i * 0.68f), {0.65f, 0.22f, 0.42f});
+            setStatus("FIVE-STEP STAIRCASE CREATED");
+        }
+    }
+
     void execute(Action action) {
         const float moveStep = stepMode == 0 ? 0.05f : (stepMode == 1 ? 0.25f : 0.75f);
         const float turnStep = stepMode == 0 ? 0.035f : (stepMode == 1 ? 0.15f : 0.45f);
@@ -445,6 +487,12 @@ private:
             }
             break;
         }
+        case Action::BuildCubeStack:
+        case Action::BuildPillarPair:
+        case Action::BuildArchway:
+        case Action::BuildStairs:
+            buildPrefab(action);
+            break;
         case Action::Duplicate:
             history.record(scene);
             setStatus(scene.duplicateSelected() ? "OBJECT DUPLICATED" : "CANNOT DUPLICATE");
