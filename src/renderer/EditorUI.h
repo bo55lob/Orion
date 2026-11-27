@@ -57,6 +57,12 @@ public:
 
     bool isAvailable() const { return available; }
 
+    bool consumeImportRequest() {
+        const bool requested = importRequested;
+        importRequested = false;
+        return requested;
+    }
+
     void toggleVisibility() {
         if (!available) return;
         if (SDL_GetWindowFlags(window) & SDL_WINDOW_HIDDEN) SDL_ShowWindow(window);
@@ -120,15 +126,26 @@ public:
             mouseY = event.motion.y;
             return true;
         }
+        if (event.type == SDL_MOUSEWHEEL) {
+            const int direction = event.wheel.y > 0 ? -1 : (event.wheel.y < 0 ? 1 : 0);
+            if (mouseX >= 12 && mouseX < 428 && mouseY >= 68 && mouseY < 138) {
+                const size_t maxFirst = scene.getObjectCount() > 2 ? scene.getObjectCount() - 2 : 0;
+                if (direction < 0 && hierarchyFirst > 0) --hierarchyFirst;
+                else if (direction > 0 && hierarchyFirst < maxFirst) ++hierarchyFirst;
+                draw();
+            }
+            return true;
+        }
         if (event.type == SDL_MOUSEBUTTONDOWN && event.button.button == SDL_BUTTON_LEFT) {
             mouseX = event.button.x;
             mouseY = event.button.y;
             const auto& objects = scene.getObjects();
             const size_t visibleRows = 2;
-            const size_t first = objects.size() > visibleRows ? objects.size() - visibleRows : 0;
+            const size_t maxFirst = objects.size() > visibleRows ? objects.size() - visibleRows : 0;
+            hierarchyFirst = std::min(hierarchyFirst, maxFirst);
             if (mouseY >= 94 && mouseY < 136) {
                 const int row = (mouseY - 94) / 21;
-                const size_t index = first + static_cast<size_t>(row);
+                const size_t index = hierarchyFirst + static_cast<size_t>(row);
                 if (row >= 0 && index < objects.size()) {
                     scene.selectIndex(index);
                     setStatus("SELECTED " + objects[index].name);
@@ -156,6 +173,7 @@ public:
         SDL_GetRendererOutputSize(renderer, &width, &height);
         if (width <= 0 || height <= 0) return;
 
+        buttons.clear();
         SDL_SetRenderDrawColor(renderer, 18, 21, 29, 255);
         SDL_RenderClear(renderer);
         fill(0, 0, width, 58, 27, 32, 43);
@@ -167,8 +185,12 @@ public:
         const auto& objects = scene.getObjects();
         int listY = 96;
         const int visibleRows = 2;
-        const size_t first = objects.size() > visibleRows ? objects.size() - visibleRows : 0;
-        for (size_t i = first; i < objects.size(); ++i) {
+        const size_t maxFirst = objects.size() > static_cast<size_t>(visibleRows)
+            ? objects.size() - static_cast<size_t>(visibleRows) : 0;
+        hierarchyFirst = std::min(hierarchyFirst, maxFirst);
+        const size_t first = hierarchyFirst;
+        const size_t last = std::min(objects.size(), first + static_cast<size_t>(visibleRows));
+        for (size_t i = first; i < last; ++i) {
             const bool selected = i == scene.getSelectedIndex();
             if (selected) fill(18, listY - 2, width - 36, 18, 48, 89, 126);
             const std::string name = objects[i].name;
@@ -196,7 +218,13 @@ public:
                 1, 171, 205, 222);
         }
 
-        buttons.clear();
+        const int importX = std::max(18, width - 148);
+        fill(importX, 72, 130, 18, mouseX >= importX && mouseX < importX + 130 &&
+            mouseY >= 72 && mouseY < 90 ? 54 : 36,
+            mouseX >= importX && mouseX < importX + 130 && mouseY >= 72 && mouseY < 90 ? 105 : 45,
+            mouseX >= importX && mouseX < importX + 130 && mouseY >= 72 && mouseY < 90 ? 145 : 58);
+        text(importX + 5, 78, "IMPORT OBJ (F6)", 1, 235, 241, 248);
+        buttons.push_back({importX, 72, 130, 18, "IMPORT OBJ (F6)", Action::ImportNextObj});
         const std::string renameLabel = renaming ? "ENTER SAVE / ESC CANCEL" : "RENAME SELECTED";
         fill(16, 174, width - 32, 18, renaming ? 48 : 36, renaming ? 89 : 45, renaming ? 126 : 58);
         text(22, 179, renameLabel, 1, 235, 241, 248);
@@ -295,7 +323,7 @@ public:
 
 private:
     enum class Action {
-        SpawnCube, SpawnSphere, SpawnCylinder, BuildCubeStack, BuildPillarPair, BuildArchway, BuildStairs, Duplicate, RenameSelected,
+        ImportNextObj, SpawnCube, SpawnSphere, SpawnCylinder, BuildCubeStack, BuildPillarPair, BuildArchway, BuildStairs, Duplicate, RenameSelected,
         SelectPrevious, SelectNext, DeleteSelected, ResetTransform, FocusSelected,
         MoveLeft, MoveRight, MoveForward, MoveBack, RotateLeft, RotateRight, RotateX, RotateZ, ToggleSpin, FrameScene, ResetCamera, SaveView1, LoadView1, SaveView2, LoadView2,
         TogglePhysics, DropObject, LaunchObject, ResetPhysics, ToggleVisibility, ShowAllObjects,
@@ -312,6 +340,8 @@ private:
     Uint32 windowId = 0;
     bool available = false;
     int mouseX = -1, mouseY = -1;
+    size_t hierarchyFirst = 0;
+    bool importRequested = false;
     std::string status = "READY";
     std::vector<Button> buttons;
     int stepMode = 1; // 0=fine, 1=normal, 2=large
@@ -463,6 +493,10 @@ private:
         const float turnStep = stepMode == 0 ? 0.035f : (stepMode == 1 ? 0.15f : 0.45f);
         const float scaleStep = stepMode == 0 ? 0.02f : (stepMode == 1 ? 0.08f : 0.25f);
         switch (action) {
+        case Action::ImportNextObj:
+            importRequested = true;
+            setStatus("IMPORTING NEXT OBJ FROM ASSETS");
+            break;
         case Action::SpawnCube:
         case Action::SpawnSphere:
         case Action::SpawnCylinder: {
