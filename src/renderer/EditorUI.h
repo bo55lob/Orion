@@ -134,11 +134,14 @@ public:
             return true;
         }
         if (event.type == SDL_MOUSEWHEEL) {
-            const int direction = event.wheel.y > 0 ? -1 : (event.wheel.y < 0 ? 1 : 0);
             if (mouseX >= 12 && mouseX < 428 && mouseY >= 68 && mouseY < 138) {
+                const int direction = event.wheel.y > 0 ? -1 : (event.wheel.y < 0 ? 1 : 0);
                 const size_t maxFirst = scene.getObjectCount() > 2 ? scene.getObjectCount() - 2 : 0;
                 if (direction < 0 && hierarchyFirst > 0) --hierarchyFirst;
                 else if (direction > 0 && hierarchyFirst < maxFirst) ++hierarchyFirst;
+                draw();
+            } else if (mouseX >= 12 && mouseX < 428 && mouseY >= 228) {
+                panelScroll = std::clamp(panelScroll - event.wheel.y * 48, 0, maxPanelScroll);
                 draw();
             }
             return true;
@@ -187,7 +190,7 @@ public:
         text(18, 12, "ORION EDITOR", 3, 235, 241, 255);
         text(19, 38, "VULKAN SCENE TOOLS", 1, 117, 177, 215);
 
-        fill(12, 68, width - 24, 100, 28, 34, 47);
+        fill(12, 68, width - 24, 134, 28, 34, 47);
         text(22, 77, "SCENE HIERARCHY", 1, 117, 177, 215);
         const auto& objects = scene.getObjects();
         int listY = 96;
@@ -271,10 +274,12 @@ public:
         text(importX + 5, 78, "IMPORT OBJ (F6)", 1, 235, 241, 248);
         buttons.push_back({importX, 72, 130, 18, "IMPORT OBJ (F6)", Action::ImportNextObj});
         const std::string renameLabel = renaming ? "ENTER SAVE / ESC CANCEL" : "RENAME SELECTED";
-        fill(16, 174, width - 32, 18, renaming ? 48 : 36, renaming ? 89 : 45, renaming ? 126 : 58);
-        text(22, 179, renameLabel, 1, 235, 241, 248);
-        buttons.push_back({16, 174, width - 32, 18, renameLabel, Action::RenameSelected});
-        int y = 200;
+        fill(16, 204, width - 32, 18, renaming ? 48 : 36, renaming ? 89 : 45, renaming ? 126 : 58);
+        text(22, 209, renameLabel, 1, 235, 241, 248);
+        buttons.push_back({16, 204, width - 32, 18, renameLabel, Action::RenameSelected});
+        SDL_Rect contentClip{0, 228, width, std::max(0, height - 308)};
+        SDL_RenderSetClipRect(renderer, &contentClip);
+        int y = 230;
         section(width, y, "CREATE");
         y += 23;
         addButton(width, y, "ADD CUBE", Action::SpawnCube);
@@ -382,7 +387,10 @@ public:
         addButton(width, y, scene.isAnimationEnabled() ? "PAUSE ANIM" : "PLAY ANIM", Action::ToggleAnimation);
         y += 43;
 
-        const int footerY = std::min(y, height - 65);
+        SDL_RenderSetClipRect(renderer, nullptr);
+        maxPanelScroll = std::max(0, y - (height - 80));
+        panelScroll = std::clamp(panelScroll, 0, maxPanelScroll);
+        const int footerY = height - 65;
         fill(12, footerY, width - 24, height - footerY - 12, 28, 34, 47);
         text(20, footerY + 8, "STATUS", 1, 117, 177, 215);
         text(20, footerY + 27, status, 1, 222, 229, 239);
@@ -418,6 +426,8 @@ private:
     std::vector<Button> buttons;
     int stepMode = 1; // 0=fine, 1=normal, 2=large
     int collisionMaskTargetLayer = 1;
+    int panelScroll = 0;
+    int maxPanelScroll = 0;
     bool renaming = false;
     std::string renameBuffer;
     std::array<Camera, 2> cameraBookmarks{};
@@ -507,12 +517,14 @@ private:
     }
 
     void section(int width, int y, const std::string& label) {
+        y -= panelScroll;
         text(16, y, label, 1, 117, 177, 215);
         SDL_SetRenderDrawColor(renderer, 55, 66, 82, 255);
         SDL_RenderDrawLine(renderer, 16, y + 14, width - 16, y + 14);
     }
 
     void addButton(int width, int y, const std::string& label, Action action) {
+        y -= panelScroll;
         const int margin = 16;
         const int gap = 8;
         const int buttonWidth = (width - margin * 2 - gap) / 2;
