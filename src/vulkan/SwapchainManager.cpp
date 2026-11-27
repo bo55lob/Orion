@@ -25,6 +25,12 @@ bool SwapchainManager::initialize(VkDevice logicalDevice,
         return false;
     }
 
+    if ((capabilities.supportedUsageFlags & VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT) == 0) {
+        std::cerr << "The Vulkan surface does not support color-attachment swapchain images.\n";
+        shutdown();
+        return false;
+    }
+
     uint32_t formatCount = 0;
     result = vkGetPhysicalDeviceSurfaceFormatsKHR(physicalDevice, surface, &formatCount, nullptr);
     if (result != VK_SUCCESS || formatCount == 0) {
@@ -58,16 +64,22 @@ bool SwapchainManager::initialize(VkDevice logicalDevice,
     }
     std::vector<VkPresentModeKHR> presentModes(presentModeCount);
     result = vkGetPhysicalDeviceSurfacePresentModesKHR(physicalDevice, surface, &presentModeCount, presentModes.data());
-    if (result != VK_SUCCESS) {
+    if (result != VK_SUCCESS || presentModeCount == 0) {
         std::cerr << "Could not query Vulkan presentation modes: " << result << '\n';
         shutdown();
         return false;
     }
 
-    // FIFO is the portable vsync mode. Prefer it over MAILBOX so the
-    // presentation queue follows the display refresh instead of replacing
-    // queued frames as quickly as the application can submit them.
-    const VkPresentModeKHR presentMode = VK_PRESENT_MODE_FIFO_KHR;
+    // FIFO is required by Vulkan, but explicitly verify the returned list so
+    // an unusual or broken WSI implementation fails with a useful diagnostic.
+    const auto fifoMode = std::find(presentModes.begin(),
+        presentModes.begin() + presentModeCount, VK_PRESENT_MODE_FIFO_KHR);
+    if (fifoMode == presentModes.begin() + presentModeCount) {
+        std::cerr << "The Vulkan surface did not report the required FIFO presentation mode.\n";
+        shutdown();
+        return false;
+    }
+    const VkPresentModeKHR presentMode = *fifoMode;
 
     if (capabilities.currentExtent.width != std::numeric_limits<uint32_t>::max()) {
         extent = capabilities.currentExtent;
