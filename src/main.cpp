@@ -2,6 +2,8 @@
 #include <iostream>
 #include <vector>
 
+#include <SDL_vulkan.h>
+
 #include "vulkan/VulkanDevice.h"
 #include "vulkan/SwapchainManager.h"
 #include "vulkan/CommandBufferPool.h"
@@ -198,6 +200,7 @@ int main() {
             std::cerr << "vkAcquireNextImageKHR failed: " << result << '\n';
             break;
         }
+        const bool acquireSuboptimal = result == VK_SUBOPTIMAL_KHR;
 
         if (vkResetFences(device.getDevice(), 1, &inFlightFences[currentFrame]) != VK_SUCCESS) {
             std::cerr << "vkResetFences failed.\n";
@@ -268,7 +271,7 @@ int main() {
 
         const VkResult presentResult = vkQueuePresentKHR(device.getGraphicsQueue(), &presentInfo);
         const bool shouldRecreate = framebufferResized ||
-            result == VK_SUBOPTIMAL_KHR ||
+            acquireSuboptimal ||
             presentResult == VK_ERROR_OUT_OF_DATE_KHR ||
             presentResult == VK_SUBOPTIMAL_KHR;
 
@@ -300,5 +303,5 @@ int main() {
     windowManager.shutdown();
 
     std::cout << "Orion shutdown complete.\n";
-    return running ? 0 : 0;
+    return 0;
 }
