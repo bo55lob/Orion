@@ -259,7 +259,7 @@ public:
     bool save(const char* path) const {
         std::ofstream file(path, std::ios::trunc);
         if (!file) return false;
-        file << std::setprecision(9) << "ORION_SCENE 3\n" << objects.size() << '\n';
+        file << std::setprecision(9) << "ORION_SCENE 4\n" << objects.size() << '\n';
         for (const SceneObject& object : objects) {
             file << static_cast<int>(object.mesh) << ' '
                  << object.transform.position.x << ' ' << object.transform.position.y << ' ' << object.transform.position.z << ' '
