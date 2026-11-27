@@ -217,6 +217,7 @@ int main() {
     uint32_t titleFrameCount = 0;
 
     std::cout << "Use the clickable Orion Editor window for scene creation, selection, transforms, history, and save/load.\n"
+              << "F6 imports assets/model.obj (create the assets folder and place an OBJ there). F5 saves scene, F9 loads scene.\n"
               << "F10 shows/hides the editor. Viewport navigation: WASD, right mouse to look, wheel to change FOV, Shift to sprint, R to reset camera, Escape to release mouse or exit.\n";
 
     auto recreateSwapchain = [&]() -> bool {
