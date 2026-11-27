@@ -421,7 +421,10 @@ namespace SceneDiagnostics {
             << "Animation: " << (scene.isAnimationEnabled() ? "running" : "paused") << '\n'
             << "Mesh inventory: " << cubes << " cubes, " << spheres << " spheres, "
             << cylinders << " cylinders, " << floors << " floors\n"
-            << "Objects with spin: " << animated << '\n';
+            << "Objects with spin: " << animated << '\n'
+            << "Physics broadphase candidates: " << scene.getPhysicsBroadphaseCandidates() << '\n'
+            << "Physics narrow-phase tests: " << scene.getPhysicsNarrowPhaseTests() << '\n'
+            << "Resolved collision overlaps: " << scene.getPhysicsResolvedCollisions() << '\n';
         if (bounds.valid) {
             out << "Estimated world bounds: " << vectorString(bounds.minimum)
                 << " to " << vectorString(bounds.maximum) << '\n'
