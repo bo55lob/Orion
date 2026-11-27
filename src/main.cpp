@@ -1,4 +1,5 @@
 #include <array>
+#include <cmath>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -11,6 +12,7 @@
 #include "vulkan/RenderPipelineManager.h"
 #include "vulkan/ResourceManager.h"
 #include "vulkan/BufferManager.h"
+#include "renderer/Math.h"
 #include "window/WindowManager.h"
 
 namespace {
@@ -86,7 +88,7 @@ int main() {
 
     if (!bufferManager.initialize(device.getPhysicalDevice(), device.getDevice(),
             device.getGraphicsQueue(), device.getGraphicsQueueFamilyIndex()) ||
-        !bufferManager.createTriangleBuffers()) {
+        !bufferManager.createCubeBuffers()) {
         std::cerr << "Failed to create GPU mesh buffers.\n";
         bufferManager.shutdown();
         resourceManager.shutdown();
@@ -103,7 +105,11 @@ int main() {
         shaderDirectory + "/triangle.vert.spv", VK_SHADER_STAGE_VERTEX_BIT);
     const VkShaderModule fragmentShader = pipelineManager.compileAndLoadShader(
         shaderDirectory + "/triangle.frag.spv", VK_SHADER_STAGE_FRAGMENT_BIT);
-    const VkPipelineLayout pipelineLayout = pipelineManager.createPipelineLayout({});
+    VkPushConstantRange transformRange{};
+    transformRange.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
+    transformRange.offset = 0;
+    transformRange.size = sizeof(float) * 16;
+    const VkPipelineLayout pipelineLayout = pipelineManager.createPipelineLayout({}, &transformRange);
     VkPipeline graphicsPipeline = pipelineManager.createRenderPipeline(
         pipelineLayout, vertexShader, fragmentShader, swapchainManager.getRenderPass(),
         swapchainManager.getExtent().width, swapchainManager.getExtent().height);
@@ -177,7 +183,7 @@ int main() {
     const std::vector<VkCommandBuffer> commandBuffers = commandBufferPool.getAllCommandBuffers();
     std::vector<VkFence> imagesInFlight(swapchainManager.getSwapchainImages().size(), VK_NULL_HANDLE);
     std::cout << "Vulkan surface and swapchain initialised.\n";
-    std::cout << "Orion is rendering a Vulkan triangle. Close the window to exit.\n";
+    std::cout << "Orion is rendering a rotating 3D cube. Close the window to exit.\n";
 
     bool running = true;
     bool framebufferResized = false;
@@ -349,6 +355,17 @@ int main() {
         constexpr VkDeviceSize vertexOffsets[] = { 0 };
         vkCmdBindVertexBuffers(commandBuffer, 0, 1, vertexBuffers, vertexOffsets);
         vkCmdBindIndexBuffer(commandBuffer, bufferManager.getIndexBuffer(), 0, VK_INDEX_TYPE_UINT32);
+
+        const float elapsedSeconds = static_cast<float>(SDL_GetTicks64()) / 1000.0f;
+        const float aspect = static_cast<float>(swapchainManager.getExtent().width) /
+            static_cast<float>(swapchainManager.getExtent().height);
+        const Mat4 model = Mat4::rotationY(elapsedSeconds * 0.8f) *
+            Mat4::rotationX(elapsedSeconds * 0.35f);
+        const Mat4 view = Mat4::lookAt({2.4f, 1.8f, 3.2f}, {0.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f});
+        const Mat4 projection = Mat4::perspective(0.78539816339f, aspect, 0.1f, 100.0f);
+        const Mat4 mvp = projection * view * model;
+        vkCmdPushConstants(commandBuffer, pipelineLayout, VK_SHADER_STAGE_VERTEX_BIT,
+            0, sizeof(float) * 16, mvp.values.data());
         vkCmdDrawIndexed(commandBuffer, bufferManager.getIndexCount(), 1, 0, 0, 0);
         vkCmdEndRenderPass(commandBuffer);
 
