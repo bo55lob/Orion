@@ -353,6 +353,8 @@ int main() {
     Camera camera;
     Scene scene;
     std::vector<std::string> importedMeshPaths;
+    std::vector<std::string> attemptedBatchImportPaths;
+    size_t pendingBatchImportEvents = 0;
     SceneHistory sceneHistory;
     EditorUI editorUI(scene, sceneHistory, camera);
     if (editorUI.isAvailable()) {
@@ -863,22 +865,30 @@ int main() {
                         std::transform(extension.begin(), extension.end(), extension.begin(),
                             [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
                         const std::string candidate = entry.path().generic_string();
-                        if (extension == ".obj" &&
-                            std::find(importedMeshPaths.begin(), importedMeshPaths.end(), candidate) ==
-                                importedMeshPaths.end()) ++queuedImports;
+                        const bool alreadyLoaded = std::find(importedMeshPaths.begin(),
+                            importedMeshPaths.end(), candidate) != importedMeshPaths.end();
+                        const bool alreadyAttempted = std::find(attemptedBatchImportPaths.begin(),
+                            attemptedBatchImportPaths.end(), candidate) != attemptedBatchImportPaths.end();
+                        if (extension == ".obj" && !alreadyLoaded && !alreadyAttempted)
+                            ++queuedImports;
                     }
                     iterator.increment(directoryError);
                 }
                 const Uint32 viewportId = SDL_GetWindowID(windowManager.getWindow());
+                size_t successfullyQueued = 0;
                 for (size_t i = 0; i < queuedImports; ++i) {
                     SDL_Event importEvent{};
                     importEvent.type = SDL_KEYDOWN;
                     importEvent.key.windowID = viewportId;
                     importEvent.key.repeat = 0;
                     importEvent.key.keysym.sym = SDLK_F6;
-                    SDL_PushEvent(&importEvent);
+                    // A private synthetic scancode distinguishes batch attempts
+                    // from a physical F6 press, so failed assets are skipped once.
+                    importEvent.key.keysym.scancode = SDL_SCANCODE_F13;
+                    if (SDL_PushEvent(&importEvent) == 1) ++successfullyQueued;
                 }
-                std::cout << "Queued batch import for " << queuedImports
+                pendingBatchImportEvents += successfullyQueued;
+                std::cout << "Queued batch import for " << successfullyQueued
                           << " new OBJ file(s).\n";
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 event.key.keysym.sym == SDLK_F6) {
@@ -894,10 +904,24 @@ int main() {
                     if (extension == ".obj") candidates.push_back(entry.path().generic_string());
                 }
                 std::sort(candidates.begin(), candidates.end());
+                const bool batchImportEvent =
+                    event.key.keysym.scancode == SDL_SCANCODE_F13;
+                if (batchImportEvent && pendingBatchImportEvents > 0)
+                    --pendingBatchImportEvents;
                 std::string path;
                 for (const std::string& candidate : candidates) {
-                    if (std::find(importedMeshPaths.begin(), importedMeshPaths.end(), candidate) ==
-                        importedMeshPaths.end()) { path = candidate; break; }
+                    const bool alreadyLoaded = std::find(importedMeshPaths.begin(),
+                        importedMeshPaths.end(), candidate) != importedMeshPaths.end();
+                    const bool alreadyAttempted = batchImportEvent &&
+                        std::find(attemptedBatchImportPaths.begin(),
+                            attemptedBatchImportPaths.end(), candidate) !=
+                            attemptedBatchImportPaths.end();
+                    if (!alreadyLoaded && !alreadyAttempted) {
+                        path = candidate;
+                        if (batchImportEvent)
+                            attemptedBatchImportPaths.push_back(candidate);
+                        break;
+                    }
                 }
                 if (path.empty()) {
                     std::cout << (candidates.empty()
@@ -931,6 +955,8 @@ int main() {
                         }
                     }
                 }
+                if (batchImportEvent && pendingBatchImportEvents == 0)
+                    attemptedBatchImportPaths.clear();
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 event.key.keysym.sym == SDLK_F5 && (event.key.keysym.mod & KMOD_CTRL)) {
                 std::cout << (reloadShaders(true)
