@@ -8,6 +8,8 @@ bin/
 *.pdb
 *.ilk
 *.obj
+!assets/*.obj
+!assets/**/*.obj
 *.exp
 *.lib
 *.dll
