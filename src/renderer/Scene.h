@@ -62,7 +62,8 @@ public:
 
     bool isAnimationEnabled() const { return animationEnabled; }
 
-    void addObject(MeshType mesh, Vec3 position) {
+    bool addObject(MeshType mesh, Vec3 position) {
+        if (objects.size() >= 10000) return false;
         Transform transform;
         transform.position = position;
         transform.scale = mesh == MeshType::Cube
@@ -76,23 +77,24 @@ public:
         int ordinal = 1;
         for (const SceneObject& existing : objects)
             if (existing.mesh == mesh) ++ordinal;
-        object.name = defaultName(mesh, ordinal);
+        object.name = uniqueName(defaultName(mesh, ordinal));
         objects.push_back(std::move(object));
         selectedIndex = objects.size() - 1;
+        return true;
     }
 
-    void addImportedObject(const std::string& path, Vec3 position) {
-        addObject(MeshType::Imported, position, {1.0f, 1.0f, 1.0f});
-        if (!objects.empty()) {
-            objects.back().assetPath = path;
-            objects.back().name = "IMPORTED MODEL";
-        }
+    bool addImportedObject(const std::string& path, Vec3 position) {
+        if (!addObject(MeshType::Imported, position, {1.0f, 1.0f, 1.0f}))
+            return false;
+        objects.back().assetPath = path;
+        return true;
     }
 
     // Add a primitive with an explicit initial scale, used by editor prefab builders.
-    void addObject(MeshType mesh, Vec3 position, Vec3 initialScale) {
-        addObject(mesh, position);
-        if (!objects.empty()) objects.back().transform.scale = initialScale;
+    bool addObject(MeshType mesh, Vec3 position, Vec3 initialScale) {
+        if (!addObject(mesh, position)) return false;
+        objects.back().transform.scale = initialScale;
+        return true;
     }
 
     bool removeLastObject() {
@@ -147,7 +149,7 @@ public:
             return false;
         SceneObject copy = objects[selectedIndex];
         if (copy.name.size() > 27) copy.name.resize(27);
-        copy.name += " COPY";
+        copy.name = uniqueName(copy.name + " COPY");
         copy.transform.position.x += 0.8f;
         copy.transform.position.z -= 0.35f;
         objects.push_back(copy);
@@ -262,6 +264,13 @@ public:
         return index < objects.size() ? objects[index].parentIndex : -1;
     }
 
+    bool hasChildren(size_t index) const {
+        if (index >= objects.size()) return false;
+        for (size_t i = 1; i < objects.size(); ++i)
+            if (objects[i].parentIndex == static_cast<int>(index)) return true;
+        return false;
+    }
+
     bool parentPreviousSelectionToSelected() {
         if (selectedIndex == previousSelectedIndex ||
             previousSelectedIndex >= objects.size()) return false;
@@ -271,7 +280,7 @@ public:
     bool setParent(size_t childIndex, size_t parentIndex) {
         if (childIndex == 0 || parentIndex == 0 || childIndex >= objects.size() ||
             parentIndex >= objects.size() || childIndex == parentIndex ||
-            objects[childIndex].physicsEnabled) return false;
+            objects[childIndex].physicsEnabled || objects[parentIndex].physicsEnabled) return false;
         int ancestor = static_cast<int>(parentIndex);
         size_t depth = 0;
         constexpr size_t maximumHierarchyDepth = 256;
@@ -366,7 +375,7 @@ public:
         if (first == std::string::npos) return false;
         const auto last = cleaned.find_last_not_of(' ');
         cleaned = cleaned.substr(first, last - first + 1);
-        objects[selectedIndex].name = std::move(cleaned);
+        objects[selectedIndex].name = uniqueName(cleaned, selectedIndex);
         return true;
     }
 
@@ -502,7 +511,7 @@ public:
         if (selectedIndex == 0 || selectedIndex >= objects.size() ||
             objects[selectedIndex].parentIndex >= 0) return false;
         SceneObject& object = objects[selectedIndex];
-        object.transform.position.y = -0.83f + collisionHalfExtent(object).y;
+        object.transform.position.y = -0.83f + collisionWorldHalfExtent(selectedIndex).y;
         object.velocity = {0.0f, 0.0f, 0.0f};
         return true;
     }
@@ -577,7 +586,7 @@ public:
             const std::string suffix = " " + std::to_string(i + 1);
             if (copy.name.size() + suffix.size() > 32)
                 copy.name.resize(32 - suffix.size());
-            copy.name += suffix;
+            copy.name = uniqueName(copy.name + suffix);
             copy.velocity = {0.0f, 0.0f, 0.0f};
             copy.physicsEnabled = false;
             objects.push_back(std::move(copy));
@@ -603,7 +612,7 @@ public:
             const std::string suffix = " GRID " + std::to_string(i + 1);
             if (copy.name.size() + suffix.size() > 32)
                 copy.name.resize(32 - suffix.size());
-            copy.name += suffix;
+            copy.name = uniqueName(copy.name + suffix);
             copy.velocity = {0.0f, 0.0f, 0.0f};
             copy.physicsEnabled = false;
             objects.push_back(std::move(copy));
@@ -622,7 +631,7 @@ public:
             const std::string suffix = " LEVEL " + std::to_string(i + 1);
             if (copy.name.size() + suffix.size() > 32)
                 copy.name.resize(32 - suffix.size());
-            copy.name += suffix;
+            copy.name = uniqueName(copy.name + suffix);
             copy.velocity = {0.0f, 0.0f, 0.0f};
             copy.physicsEnabled = false;
             objects.push_back(std::move(copy));
@@ -646,7 +655,7 @@ public:
             const std::string suffix = " RADIAL " + std::to_string(i + 1);
             if (copy.name.size() + suffix.size() > 32)
                 copy.name.resize(32 - suffix.size());
-            copy.name += suffix;
+            copy.name = uniqueName(copy.name + suffix);
             copy.velocity = {0.0f, 0.0f, 0.0f};
             copy.physicsEnabled = false;
             objects.push_back(std::move(copy));
@@ -668,6 +677,7 @@ public:
         if (selectedIndex == 0 || selectedIndex >= objects.size() ||
             objects[selectedIndex].parentIndex >= 0) return false;
         SceneObject& object = objects[selectedIndex];
+        if (!object.physicsEnabled && hasChildren(selectedIndex)) return false;
         object.physicsEnabled = !object.physicsEnabled;
         object.velocity = {0.0f, 0.0f, 0.0f};
         return object.physicsEnabled;
@@ -675,7 +685,7 @@ public:
 
     bool dropSelectedObject() {
         if (selectedIndex == 0 || selectedIndex >= objects.size() ||
-            objects[selectedIndex].parentIndex >= 0) return false;
+            objects[selectedIndex].parentIndex >= 0 || hasChildren(selectedIndex)) return false;
         SceneObject& object = objects[selectedIndex];
         object.transform.position.y += 2.5f;
         object.velocity = {0.0f, 0.0f, 0.0f};
@@ -685,7 +695,7 @@ public:
 
     bool launchSelectedObject() {
         if (selectedIndex == 0 || selectedIndex >= objects.size() ||
-            objects[selectedIndex].parentIndex >= 0) return false;
+            objects[selectedIndex].parentIndex >= 0 || hasChildren(selectedIndex)) return false;
         SceneObject& object = objects[selectedIndex];
         object.physicsEnabled = true;
         object.velocity = {0.0f, 5.5f, -2.5f};
@@ -800,7 +810,7 @@ public:
             for (float value : values) if (!std::isfinite(value)) return false;
             if (object.transform.scale.x <= 0.0f || object.transform.scale.y <= 0.0f ||
                 object.transform.scale.z <= 0.0f) return false;
-            if (object.mesh == MeshType::Floor && object.physicsEnabled) return false;
+            if (object.mesh == MeshType::Floor && (object.physicsEnabled || i != 0)) return false;
             if (object.parentIndex >= 0 && object.physicsEnabled) return false;
             loaded.push_back(object);
         }
@@ -817,8 +827,13 @@ public:
             }
         }
         objects = std::move(loaded);
+        // Repair duplicate names from older files and enforce the editor's unique-name invariant.
+        for (size_t i = 0; i < objects.size(); ++i)
+            objects[i].name = uniqueName(objects[i].name, i);
         selectedIndex = objects.size() > 1 ? 1 : 0;
         previousSelectedIndex = 0;
+        simulationAccumulator = 0.0f;
+        singleStepRequested = false;
         return true;
     }
 
@@ -1077,18 +1092,35 @@ private:
         return std::string(base) + " " + std::to_string(ordinal);
     }
 
-    static Vec3 collisionHalfExtent(const SceneObject& object) {
-        const float base = object.mesh == MeshType::Cube ? 0.5f : 1.0f;
-        return {
-            base * object.transform.scale.x,
-            base * object.transform.scale.y,
-            base * object.transform.scale.z
+    std::string uniqueName(std::string base, size_t ignoredIndex = static_cast<size_t>(-1)) const {
+        constexpr size_t maximumNameLength = 32;
+        if (base.size() > maximumNameLength) base.resize(maximumNameLength);
+        auto exists = [&](const std::string& candidate) {
+            for (size_t i = 0; i < objects.size(); ++i)
+                if (i != ignoredIndex && objects[i].name == candidate) return true;
+            return false;
         };
+        if (!exists(base)) return base;
+
+        for (unsigned int suffixNumber = 2; suffixNumber < 1000000; ++suffixNumber) {
+            const std::string suffix = " " + std::to_string(suffixNumber);
+            const size_t prefixLength = maximumNameLength - suffix.size();
+            std::string candidate = base.substr(0, prefixLength) + suffix;
+            if (!exists(candidate)) return candidate;
+        }
+        return base.substr(0, maximumNameLength - 1) + "~";
+    }
+
+    static Vec3 collisionLocalHalfExtent(const SceneObject& object) {
+        const float base = object.mesh == MeshType::Cube ? 0.5f : 1.0f;
+        return {base, base, base};
     }
 
     Vec3 collisionWorldHalfExtent(std::size_t index) const {
         if (index >= objects.size()) return {0.0f, 0.0f, 0.0f};
-        const Vec3 local = collisionHalfExtent(objects[index]);
+        // worldMatrix already contains this object's local scale. Applying it
+        // again here would square the object's scale in its collision bounds.
+        const Vec3 local = collisionLocalHalfExtent(objects[index]);
         const Mat4 world = worldMatrix(index);
         return {
             std::abs(world.values[0]) * local.x +
