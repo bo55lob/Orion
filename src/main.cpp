@@ -570,11 +570,14 @@ int main() {
                 const MeshType mesh = event.key.keysym.sym == SDLK_1 ? MeshType::Cube :
                     (event.key.keysym.sym == SDLK_2 ? MeshType::Sphere : MeshType::Cylinder);
                 sceneHistory.record(scene);
-                scene.addObject(mesh, spawnPosition);
-                std::cout << "Spawned "
-                          << (mesh == MeshType::Cube ? "cube" :
-                              (mesh == MeshType::Sphere ? "sphere" : "cylinder"))
-                          << ". Scene objects: " << scene.getObjectCount() << '\n';
+                if (scene.addObject(mesh, spawnPosition)) {
+                    std::cout << "Spawned "
+                              << (mesh == MeshType::Cube ? "cube" :
+                                  (mesh == MeshType::Sphere ? "sphere" : "cylinder"))
+                              << ". Scene objects: " << scene.getObjectCount() << '\n';
+                } else {
+                    std::cout << "Cannot create object: the 10000-object scene limit was reached.\n";
+                }
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 event.key.keysym.sym == SDLK_BACKSPACE) {
                 sceneHistory.record(scene);
@@ -870,8 +873,10 @@ int main() {
                 }
                 if (path.empty()) {
                     std::cout << (candidates.empty()
-                        ? "No OBJ files found. Put .obj models in the assets/ folder.\\n"
-                        : "All OBJ files in assets/ are already loaded. Add another .obj file to import it.\\n");
+                        ? "No OBJ files found. Put .obj models in the assets/ folder.\n"
+                        : "All OBJ files in assets/ are already loaded. Add another .obj file to import it.\n");
+                } else if (scene.getObjectCount() >= 10000) {
+                    std::cout << "Cannot import another object: the 10000-object scene limit was reached.\n";
                 } else {
                     ObjMeshData mesh = ObjLoader::load(path);
                     if (!mesh.error.empty()) {
@@ -881,17 +886,20 @@ int main() {
                         if (!bufferManager.createImportedBuffers(mesh.vertices, mesh.indices, assetIndex)) {
                             std::cout << "OBJ parsed, but Vulkan GPU upload failed.\\n";
                         } else {
-                            importedMeshPaths.push_back(path);
                             const Vec3 forward = camera.forward();
                             const Vec3 position{camera.position.x + forward.x * 4.0f,
                                 camera.position.y + forward.y * 4.0f,
                                 camera.position.z + forward.z * 4.0f};
                             sceneHistory.record(scene);
-                            scene.addImportedObject(path, position);
-                            std::cout << "Imported [" << assetIndex << "] " << path << " ("
-                                << mesh.vertices.size() << " vertices, "
-                                << mesh.indices.size() / 3 << " triangles). Loaded assets: "
-                                << importedMeshPaths.size() << "\\n";
+                            if (scene.addImportedObject(path, position)) {
+                                importedMeshPaths.push_back(path);
+                                std::cout << "Imported [" << assetIndex << "] " << path << " ("
+                                    << mesh.vertices.size() << " vertices, "
+                                    << mesh.indices.size() / 3 << " triangles). Loaded assets: "
+                                    << importedMeshPaths.size() << '\\n';
+                            } else {
+                                std::cout << "OBJ uploaded but could not be added to the scene.\n";
+                            }
                         }
                     }
                 }
