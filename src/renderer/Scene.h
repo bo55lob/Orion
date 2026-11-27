@@ -72,6 +72,12 @@ public:
         selectedIndex = objects.size() - 1;
     }
 
+    // Add a primitive with an explicit initial scale, used by editor prefab builders.
+    void addObject(MeshType mesh, Vec3 position, Vec3 initialScale) {
+        addObject(mesh, position);
+        if (!objects.empty()) objects.back().transform.scale = initialScale;
+    }
+
     bool removeLastObject() {
         if (objects.size() <= 1) return false; // Keep the floor.
         objects.pop_back();
