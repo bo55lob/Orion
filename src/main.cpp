@@ -1,4 +1,5 @@
 #include <iostream>
+
 #include "vulkan/VulkanDevice.h"
 #include "vulkan/SwapchainManager.h"
 #include "vulkan/CommandBufferPool.h"
@@ -7,37 +8,62 @@
 #include "window/WindowManager.h"
 
 int main() {
-    std::cout << "Vulkan Engine Starting..." << std::endl;
+    std::cout << "Orion starting...\n";
 
-    // Initialize SDL window
     WindowManager windowManager;
-    windowManager.initialize(800, 600);
+    if (!windowManager.initialize(800, 600)) {
+        return 1;
+    }
 
-    // Initialize Vulkan device
     VulkanDevice device;
-    device.initialize();
+    if (!device.initialize()) {
+        device.shutdown();
+        windowManager.shutdown();
+        return 1;
+    }
 
-    // Initialize swapchain
     SwapchainManager swapchainManager;
-    swapchainManager.initialize(device.getDevice(), 800, 600);
+    if (!swapchainManager.initialize(device.getDevice(), 800, 600)) {
+        swapchainManager.shutdown();
+        device.shutdown();
+        windowManager.shutdown();
+        return 1;
+    }
 
-    // Initialize command buffer pool
     CommandBufferPool commandBufferPool;
-    commandBufferPool.initialize(device.getDevice(),
-        device.getGraphicsQueueFamilyIndex(),
-        2);
+    if (!commandBufferPool.initialize(device.getDevice(),
+            device.getGraphicsQueueFamilyIndex(), 2)) {
+        commandBufferPool.shutdown();
+        swapchainManager.shutdown();
+        device.shutdown();
+        windowManager.shutdown();
+        return 1;
+    }
 
-    // Initialize render pipeline manager
     RenderPipelineManager pipelineManager;
-    pipelineManager.initialize(device.getDevice());
+    if (!pipelineManager.initialize(device.getDevice())) {
+        pipelineManager.shutdown();
+        commandBufferPool.shutdown();
+        swapchainManager.shutdown();
+        device.shutdown();
+        windowManager.shutdown();
+        return 1;
+    }
 
-    // Initialize resource manager
     ResourceManager resourceManager;
-    resourceManager.initialize(device.getDevice());
+    if (!resourceManager.initialize(device.getDevice())) {
+        resourceManager.shutdown();
+        pipelineManager.shutdown();
+        commandBufferPool.shutdown();
+        swapchainManager.shutdown();
+        device.shutdown();
+        windowManager.shutdown();
+        return 1;
+    }
 
-    std::cout << "Engine initialized successfully!" << std::endl;
+    std::cout << "Subsystem initialization completed.\n";
+    std::cout << "Note: the frame loop and complete swapchain/pipeline are not implemented yet.\n";
 
-    // Cleanup
     resourceManager.shutdown();
     pipelineManager.shutdown();
     commandBufferPool.shutdown();
@@ -45,7 +71,6 @@ int main() {
     device.shutdown();
     windowManager.shutdown();
 
-    std::cout << "Engine shutdown complete." << std::endl;
-
+    std::cout << "Orion shutdown complete.\n";
     return 0;
 }

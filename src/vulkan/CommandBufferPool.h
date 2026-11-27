@@ -1,6 +1,8 @@
 #pragma once
-#include <vulkan/vulkan.h>
+
+#include <cstdint>
 #include <vector>
+#include <vulkan/vulkan.h>
 
 class CommandBufferPool {
 public:
@@ -8,8 +10,10 @@ public:
     VkCommandBuffer getCurrentCommandBuffer() const;
     std::vector<VkCommandBuffer> getAllCommandBuffers() const;
     void shutdown();
+
 private:
-    VkCommandPool commandPool;
+    VkDevice device = VK_NULL_HANDLE;
+    VkCommandPool commandPool = VK_NULL_HANDLE;
     std::vector<VkCommandBuffer> commandBuffers;
-    uint32_t maxFrames;
+    uint32_t maxFrames = 0;
 };

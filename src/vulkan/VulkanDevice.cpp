@@ -1,73 +1,90 @@
 #include "vulkan/VulkanDevice.h"
+
 #include <iostream>
+#include <vector>
 
 bool VulkanDevice::initialize() {
-    // Create Vulkan instance
-    VkApplicationInfo appInfo = {};
+    VkApplicationInfo appInfo{};
     appInfo.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
-    appInfo.pApplicationName = "Vulkan Engine";
-    appInfo.applicationVersion = VK_MAKE_VERSION(1, 0, 0);
-    appInfo.pEngineName = "Vulkan Engine";
-    appInfo.engineVersion = VK_MAKE_VERSION(1, 0, 0);
-    appInfo.apiVersion = VK_API_VERSION_1_2;
+    appInfo.pApplicationName = "Orion";
+    appInfo.applicationVersion = VK_MAKE_VERSION(0, 1, 0);
+    appInfo.pEngineName = "Orion";
+    appInfo.engineVersion = VK_MAKE_VERSION(0, 1, 0);
+    appInfo.apiVersion = VK_API_VERSION_1_0;
 
-    VkInstanceCreateInfo createInfo = {};
-    createInfo.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
-    createInfo.pApplicationInfo = &appInfo;
+    VkInstanceCreateInfo instanceInfo{};
+    instanceInfo.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
+    instanceInfo.pApplicationInfo = &appInfo;
 
-    VkResult result = vkCreateInstance(&createInfo, nullptr, &instance);
+    VkResult result = vkCreateInstance(&instanceInfo, nullptr, &instance);
     if (result != VK_SUCCESS) {
-        std::cerr << "Failed to create Vulkan instance" << std::endl;
+        std::cerr << "vkCreateInstance failed: " << result << '\n';
         return false;
     }
 
-    // Select physical device
-    uint32_t deviceCount;
-    vkEnumeratePhysicalDevices(instance, &deviceCount, nullptr);
-
-    if (deviceCount == 0) {
-        std::cerr << "No GPUs found" << std::endl;
+    uint32_t deviceCount = 0;
+    result = vkEnumeratePhysicalDevices(instance, &deviceCount, nullptr);
+    if (result != VK_SUCCESS || deviceCount == 0) {
+        std::cerr << "No Vulkan physical devices found (result " << result << ").\n";
+        shutdown();
         return false;
     }
 
-    VkPhysicalDevice physicalDevices[deviceCount];
-    vkEnumeratePhysicalDevices(instance, &deviceCount, physicalDevices);
+    std::vector<VkPhysicalDevice> devices(deviceCount);
+    result = vkEnumeratePhysicalDevices(instance, &deviceCount, devices.data());
+    if (result != VK_SUCCESS) {
+        std::cerr << "vkEnumeratePhysicalDevices failed: " << result << '\n';
+        shutdown();
+        return false;
+    }
 
-    for (uint32_t i = 0; i < deviceCount; i++) {
-        VkPhysicalDeviceProperties properties;
-        vkGetPhysicalDeviceProperties(physicalDevices[i], &properties);
+    for (VkPhysicalDevice candidate : devices) {
+        uint32_t familyCount = 0;
+        vkGetPhysicalDeviceQueueFamilyProperties(candidate, &familyCount, nullptr);
+        std::vector<VkQueueFamilyProperties> families(familyCount);
+        vkGetPhysicalDeviceQueueFamilyProperties(candidate, &familyCount, families.data());
 
-        if (properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU) {
-            physicalDevice = physicalDevices[i];
+        for (uint32_t i = 0; i < familyCount; ++i) {
+            if (families[i].queueCount > 0 &&
+                (families[i].queueFlags & VK_QUEUE_GRAPHICS_BIT) != 0) {
+                physicalDevice = candidate;
+                graphicsQueueFamilyIndex = i;
+                break;
+            }
+        }
+        if (physicalDevice != VK_NULL_HANDLE) {
             break;
         }
     }
 
-    // Create logical device
-    VkDeviceQueueCreateInfo queueCreateInfo = {};
-    queueCreateInfo.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
-    queueCreateInfo.queueFamilyIndex = 0;
-    queueCreateInfo.queueCount = 1;
-    queueCreateInfo.pQueuePriorities = new float[1] {1.0f};
-
-    VkDeviceCreateInfo deviceCreateInfo = {};
-    deviceCreateInfo.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
-    deviceCreateInfo.queueCreateInfoCount = 1;
-    deviceCreateInfo.pQueueCreateInfos = &queueCreateInfo;
-    deviceCreateInfo.enabledExtensionCount = 0;
-    deviceCreateInfo.enabledLayerCount = 0;
-
-    result = vkCreateDevice(physicalDevice, &deviceCreateInfo, nullptr, &device);
-    if (result != VK_SUCCESS) {
-        std::cerr << "Failed to create Vulkan device" << std::endl;
+    if (physicalDevice == VK_NULL_HANDLE) {
+        std::cerr << "No Vulkan device with a graphics-capable queue was found.\n";
+        shutdown();
         return false;
     }
 
-    // Get graphics queue
-    vkGetDeviceQueue(device, 0, 1, &graphicsQueue);
-    graphicsQueueFamilyIndex = 0;
+    const float queuePriority = 1.0f;
+    VkDeviceQueueCreateInfo queueInfo{};
+    queueInfo.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
+    queueInfo.queueFamilyIndex = graphicsQueueFamilyIndex;
+    queueInfo.queueCount = 1;
+    queueInfo.pQueuePriorities = &queuePriority;
 
-    return true;
+    VkDeviceCreateInfo deviceInfo{};
+    deviceInfo.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
+    deviceInfo.queueCreateInfoCount = 1;
+    deviceInfo.pQueueCreateInfos = &queueInfo;
+
+    result = vkCreateDevice(physicalDevice, &deviceInfo, nullptr, &device);
+    if (result != VK_SUCCESS) {
+        std::cerr << "vkCreateDevice failed: " << result << '\n';
+        shutdown();
+        return false;
+    }
+
+    // Queue indices are zero-based; the created queue is queue 0.
+    vkGetDeviceQueue(device, graphicsQueueFamilyIndex, 0, &graphicsQueue);
+    return graphicsQueue != VK_NULL_HANDLE;
 }
 
 VkInstance VulkanDevice::getInstance() const {
@@ -91,6 +108,15 @@ uint32_t VulkanDevice::getGraphicsQueueFamilyIndex() const {
 }
 
 void VulkanDevice::shutdown() {
-    vkDestroyDevice(device, nullptr);
-    vkDestroyInstance(instance, nullptr);
+    if (device != VK_NULL_HANDLE) {
+        vkDestroyDevice(device, nullptr);
+        device = VK_NULL_HANDLE;
+        graphicsQueue = VK_NULL_HANDLE;
+    }
+    if (instance != VK_NULL_HANDLE) {
+        vkDestroyInstance(instance, nullptr);
+        instance = VK_NULL_HANDLE;
+    }
+    physicalDevice = VK_NULL_HANDLE;
+    graphicsQueueFamilyIndex = UINT32_MAX;
 }
