@@ -226,7 +226,7 @@ namespace SceneDiagnostics {
                 (object.collisionLayer & (object.collisionLayer - 1u)) != 0)
                 issues.push_back("Object #" + std::to_string(i) +
                     " has an invalid collision layer; exactly one bit must be set.");
-            if (!std::isfinite(object.mass) || object.mass <= 0.0f ||
+            if (!std::isfinite(object.mass) || object.mass < 0.05f || object.mass > 1000.0f ||
                 !std::isfinite(object.restitution) || object.restitution < 0.0f ||
                 object.restitution > 1.0f ||
                 !std::isfinite(object.friction) || object.friction < 0.0f ||
