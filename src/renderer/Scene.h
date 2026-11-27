@@ -15,6 +15,7 @@
 // Lightweight CPU-side scene representation. Rendering resources remain owned
 // by the renderer, keeping scene data independent of Vulkan handles.
 enum class MeshType { Cube, Floor, Sphere, Cylinder };
+enum class MaterialPreset { Default, Ruby, Emerald, Sapphire, Gold, Violet, Ice };
 
 struct SceneObject {
     MeshType mesh = MeshType::Cube;
@@ -22,6 +23,7 @@ struct SceneObject {
     Vec3 rotationSpeed{0.0f, 0.0f, 0.0f};
     Vec3 velocity{0.0f, 0.0f, 0.0f};
     bool physicsEnabled = false;
+    MaterialPreset material = MaterialPreset::Default;
 };
 
 class Scene {
@@ -151,6 +153,14 @@ public:
         scale.z = std::clamp(scale.z + amount.z, 0.15f, 4.0f);
     }
 
+    bool cycleSelectedMaterial() {
+        if (selectedIndex == 0 || selectedIndex >= objects.size()) return false;
+        int value = static_cast<int>(objects[selectedIndex].material);
+        value = (value + 1) % 7;
+        objects[selectedIndex].material = static_cast<MaterialPreset>(value);
+        return true;
+    }
+
     bool toggleSelectedPhysics() {
         if (selectedIndex == 0 || selectedIndex >= objects.size()) return false;
         SceneObject& object = objects[selectedIndex];
@@ -199,7 +209,7 @@ public:
     bool save(const char* path) const {
         std::ofstream file(path, std::ios::trunc);
         if (!file) return false;
-        file << std::setprecision(9) << "ORION_SCENE 2\n" << objects.size() << '\n';
+        file << std::setprecision(9) << "ORION_SCENE 3\n" << objects.size() << '\n';
         for (const SceneObject& object : objects) {
             file << static_cast<int>(object.mesh) << ' '
                  << object.transform.position.x << ' ' << object.transform.position.y << ' ' << object.transform.position.z << ' '
@@ -207,7 +217,8 @@ public:
                  << object.transform.scale.x << ' ' << object.transform.scale.y << ' ' << object.transform.scale.z << ' '
                  << object.rotationSpeed.x << ' ' << object.rotationSpeed.y << ' ' << object.rotationSpeed.z << ' '
                  << object.velocity.x << ' ' << object.velocity.y << ' ' << object.velocity.z << ' '
-                 << (object.physicsEnabled ? 1 : 0) << '\n';
+                 << (object.physicsEnabled ? 1 : 0) << ' '
+                 << static_cast<int>(object.material) << '\n';
         }
         return file.good();
     }
@@ -218,7 +229,7 @@ public:
         unsigned int version = 0;
         size_t count = 0;
         if (!(file >> signature >> version) || signature != "ORION_SCENE" ||
-            (version != 1 && version != 2) ||
+            (version < 1 || version > 3) ||
             !(file >> count) || count == 0 || count > 10000) return false;
 
         std::vector<SceneObject> loaded;
@@ -236,6 +247,11 @@ public:
                 if (!(file >> object.velocity.x >> object.velocity.y >> object.velocity.z >> physicsValue) ||
                     (physicsValue != 0 && physicsValue != 1)) return false;
                 object.physicsEnabled = physicsValue == 1;
+            }
+            if (version >= 3) {
+                int materialValue = 0;
+                if (!(file >> materialValue) || materialValue < 0 || materialValue > 6) return false;
+                object.material = static_cast<MaterialPreset>(materialValue);
             }
             if (meshValue < 0 || meshValue > static_cast<int>(MeshType::Cylinder)) return false;
             object.mesh = static_cast<MeshType>(meshValue);
