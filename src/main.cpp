@@ -200,6 +200,8 @@ int main() {
     if (fragmentTimeError) loadedFragmentShaderTime = std::filesystem::file_time_type::min();
     auto pendingVertexShaderTime = loadedVertexShaderTime;
     auto pendingFragmentShaderTime = loadedFragmentShaderTime;
+    auto lastAttemptedVertexShaderTime = loadedVertexShaderTime;
+    auto lastAttemptedFragmentShaderTime = loadedFragmentShaderTime;
     auto shaderChangeDetectedAt = std::chrono::steady_clock::now();
     Uint64 lastShaderPoll = SDL_GetTicks64();
 
@@ -231,22 +233,27 @@ int main() {
             }
             if (now - shaderChangeDetectedAt < std::chrono::milliseconds(500))
                 return false;
+            if (vertexTime == lastAttemptedVertexShaderTime &&
+                fragmentTime == lastAttemptedFragmentShaderTime) return false;
         }
 
+        lastAttemptedVertexShaderTime = vertexTime;
+        lastAttemptedFragmentShaderTime = fragmentTime;
         if (vkDeviceWaitIdle(device.getDevice()) != VK_SUCCESS) {
-            std::cerr << "Shader reload aborted: vkDeviceWaitIdle failed.\n";
+            std::cerr << "Shader reload aborted: vkDeviceWaitIdle failed.\\n";
             return false;
         }
-        const VkShaderModule newVertexShader = pipelineManager.compileAndLoadShader(
+        const VkShaderModule newVertexShader = pipelineManager.createShaderModule(
             vertexShaderPath, VK_SHADER_STAGE_VERTEX_BIT);
         if (newVertexShader == VK_NULL_HANDLE) {
-            std::cerr << "Vertex shader reload failed; the active graphics pipeline was kept.\n";
+            std::cerr << "Vertex shader reload failed; the active graphics pipeline was kept.\\n";
             return false;
         }
-        const VkShaderModule newFragmentShader = pipelineManager.compileAndLoadShader(
+        const VkShaderModule newFragmentShader = pipelineManager.createShaderModule(
             fragmentShaderPath, VK_SHADER_STAGE_FRAGMENT_BIT);
         if (newFragmentShader == VK_NULL_HANDLE) {
-            std::cerr << "Fragment shader reload failed; the active graphics pipeline was kept.\n";
+            vkDestroyShaderModule(device.getDevice(), newVertexShader, nullptr);
+            std::cerr << "Fragment shader reload failed; the active graphics pipeline was kept.\\n";
             return false;
         }
         const VkPipeline replacement = pipelineManager.createRenderPipeline(
@@ -254,10 +261,13 @@ int main() {
             swapchainManager.getRenderPass(), swapchainManager.getExtent().width,
             swapchainManager.getExtent().height);
         if (replacement == VK_NULL_HANDLE) {
-            std::cerr << "Graphics pipeline rebuild failed; the previous pipeline remains active.\n";
+            vkDestroyShaderModule(device.getDevice(), newVertexShader, nullptr);
+            vkDestroyShaderModule(device.getDevice(), newFragmentShader, nullptr);
+            std::cerr << "Graphics pipeline rebuild failed; the previous pipeline remains active.\\n";
             return false;
         }
 
+        pipelineManager.adoptShaderModules(newVertexShader, newFragmentShader);
         vertexShader = newVertexShader;
         fragmentShader = newFragmentShader;
         graphicsPipeline = replacement;
@@ -931,24 +941,27 @@ int main() {
         }
         if (!running) break;
 
-        const Uint8* keys = SDL_GetKeyboardState(nullptr);
-        Vec3 movement{0.0f, 0.0f, 0.0f};
-        const Vec3 forward = camera.forward();
-        const Vec3 right = camera.right();
-        if (keys[SDL_SCANCODE_W]) { movement.x += forward.x; movement.z += forward.z; }
-        if (keys[SDL_SCANCODE_S]) { movement.x -= forward.x; movement.z -= forward.z; }
-        if (keys[SDL_SCANCODE_D]) { movement.x += right.x; movement.z += right.z; }
-        if (keys[SDL_SCANCODE_A]) { movement.x -= right.x; movement.z -= right.z; }
-        if (keys[SDL_SCANCODE_SPACE]) movement.y += 1.0f;
-        if (keys[SDL_SCANCODE_LCTRL] || keys[SDL_SCANCODE_RCTRL]) movement.y -= 1.0f;
-        const float movementLength = std::sqrt(
-            movement.x * movement.x + movement.y * movement.y + movement.z * movement.z);
-        if (movementLength > 0.0001f) {
-            movement.x /= movementLength;
-            movement.y /= movementLength;
-            movement.z /= movementLength;
-            const float speedMultiplier = (keys[SDL_SCANCODE_LSHIFT] || keys[SDL_SCANCODE_RSHIFT]) ? 3.0f : 1.0f;
-            camera.move(movement, deltaSeconds * speedMultiplier);
+        // Ignore viewport movement keys while the editor or another window has focus.
+        if (SDL_GetKeyboardFocus() == windowManager.getWindow()) {
+            const Uint8* keys = SDL_GetKeyboardState(nullptr);
+            Vec3 movement{0.0f, 0.0f, 0.0f};
+            const Vec3 forward = camera.forward();
+            const Vec3 right = camera.right();
+            if (keys[SDL_SCANCODE_W]) { movement.x += forward.x; movement.z += forward.z; }
+            if (keys[SDL_SCANCODE_S]) { movement.x -= forward.x; movement.z -= forward.z; }
+            if (keys[SDL_SCANCODE_D]) { movement.x += right.x; movement.z += right.z; }
+            if (keys[SDL_SCANCODE_A]) { movement.x -= right.x; movement.z -= right.z; }
+            if (keys[SDL_SCANCODE_SPACE]) movement.y += 1.0f;
+            if (keys[SDL_SCANCODE_LCTRL] || keys[SDL_SCANCODE_RCTRL]) movement.y -= 1.0f;
+            const float movementLength = std::sqrt(
+                movement.x * movement.x + movement.y * movement.y + movement.z * movement.z);
+            if (movementLength > 0.0001f) {
+                movement.x /= movementLength;
+                movement.y /= movementLength;
+                movement.z /= movementLength;
+                const float speedMultiplier = (keys[SDL_SCANCODE_LSHIFT] || keys[SDL_SCANCODE_RSHIFT]) ? 3.0f : 1.0f;
+                camera.move(movement, deltaSeconds * speedMultiplier);
+            }
         }
 
         if (vkWaitForFences(device.getDevice(), 1, &inFlightFences[currentFrame],
