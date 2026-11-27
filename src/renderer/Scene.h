@@ -90,6 +90,7 @@ public:
         if (selectedIndex == 0 || selectedIndex >= objects.size() || objects.size() >= 10000)
             return false;
         SceneObject copy = objects[selectedIndex];
+        if (copy.name.size() > 27) copy.name.resize(27);
         copy.name += " COPY";
         copy.transform.position.x += 0.8f;
         copy.transform.position.z -= 0.35f;
@@ -268,7 +269,7 @@ public:
                  << object.rotationSpeed.x << ' ' << object.rotationSpeed.y << ' ' << object.rotationSpeed.z << ' '
                  << object.velocity.x << ' ' << object.velocity.y << ' ' << object.velocity.z << ' '
                  << (object.physicsEnabled ? 1 : 0) << ' '
-                 << (object.visible ? 1 : 0) << '\n';
+                 << (object.visible ? 1 : 0) << ' ' << std::quoted(object.name) << '\n';
         }
         return file.good();
     }
