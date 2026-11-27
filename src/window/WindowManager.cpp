@@ -5,6 +5,7 @@
 WindowManager::WindowManager() = default;
 
 bool WindowManager::initialize(uint32_t width, uint32_t height) {
+    SDL_SetMainReady();
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS) != 0) {
         std::cerr << "SDL initialization failed: " << SDL_GetError() << '\n';
         return false;
