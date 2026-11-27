@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <fstream>
 #include <iomanip>
 #include <sstream>
 #include <string>
@@ -219,6 +220,101 @@ namespace SceneDiagnostics {
         return out.str();
     }
 
+
+    inline bool writeReport(const Scene& scene, const std::string& path) {
+        std::ofstream file(path, std::ios::out | std::ios::trunc);
+        if (!file) return false;
+        file << buildReport(scene);
+        file.flush();
+        return file.good();
+    }
+
+    inline std::string csvEscape(const std::string& value) {
+        std::string escaped = "\"";
+        for (char character : value) {
+            if (character == '"') escaped += "\"\"";
+            else escaped += character;
+        }
+        escaped += '"';
+        return escaped;
+    }
+
+    inline bool writeObjectCsv(const Scene& scene, const std::string& path) {
+        std::ofstream file(path, std::ios::out | std::ios::trunc);
+        if (!file) return false;
+        file << "index,mesh,selected,pos_x,pos_y,pos_z,rot_x,rot_y,rot_z,"
+                "scale_x,scale_y,scale_z,spin_x,spin_y,spin_z,animated\n";
+        file << std::fixed << std::setprecision(6);
+        const auto& objects = scene.getObjects();
+        for (std::size_t i = 0; i < objects.size(); ++i) {
+            const SceneObject& object = objects[i];
+            file << i << ',' << csvEscape(meshName(object.mesh)) << ','
+                 << (i == scene.getSelectedIndex() ? "true" : "false") << ','
+                 << object.transform.position.x << ','
+                 << object.transform.position.y << ','
+                 << object.transform.position.z << ','
+                 << object.transform.rotation.x << ','
+                 << object.transform.rotation.y << ','
+                 << object.transform.rotation.z << ','
+                 << object.transform.scale.x << ','
+                 << object.transform.scale.y << ','
+                 << object.transform.scale.z << ','
+                 << object.rotationSpeed.x << ','
+                 << object.rotationSpeed.y << ','
+                 << object.rotationSpeed.z << ','
+                 << (isAnimated(object) ? "true" : "false") << '\n';
+        }
+        file.flush();
+        return file.good();
+    }
+
+    inline std::vector<std::size_t> findLargeObjects(const Scene& scene, float threshold) {
+        std::vector<std::size_t> results;
+        const float safeThreshold = std::max(threshold, 0.0f);
+        const auto& objects = scene.getObjects();
+        for (std::size_t i = 0; i < objects.size(); ++i) {
+            const Vec3 scale = absVec(objects[i].transform.scale);
+            if (std::max({scale.x, scale.y, scale.z}) >= safeThreshold)
+                results.push_back(i);
+        }
+        return results;
+    }
+
+    inline std::vector<std::size_t> findObjectsFarFromOrigin(const Scene& scene, float radius) {
+        std::vector<std::size_t> results;
+        const float safeRadius = std::max(radius, 0.0f);
+        const float radiusSquared = safeRadius * safeRadius;
+        const auto& objects = scene.getObjects();
+        for (std::size_t i = 0; i < objects.size(); ++i) {
+            const Vec3 p = objects[i].transform.position;
+            if (p.x * p.x + p.y * p.y + p.z * p.z > radiusSquared)
+                results.push_back(i);
+        }
+        return results;
+    }
+
+    inline std::string qualitySummary(const Scene& scene) {
+        const auto issues = validateScene(scene);
+        const auto large = findLargeObjects(scene, 3.0f);
+        const auto distant = findObjectsFarFromOrigin(scene, 100.0f);
+        std::ostringstream out;
+        out << "Scene quality checks:\n";
+        out << "  Structural issues: " << issues.size() << '\n';
+        out << "  Objects scaled to 3x or more: " << large.size() << '\n';
+        out << "  Objects over 100 units from origin: " << distant.size() << '\n';
+        if (!large.empty()) {
+            out << "  Large object indices:";
+            for (std::size_t index : large) out << ' ' << index;
+            out << '\n';
+        }
+        if (!distant.empty()) {
+            out << "  Distant object indices:";
+            for (std::size_t index : distant) out << ' ' << index;
+            out << '\n';
+        }
+        return out.str();
+    }
+
     inline std::string buildReport(const Scene& scene) {
         std::ostringstream out;
         const Bounds bounds = sceneBounds(scene);
@@ -250,6 +346,7 @@ namespace SceneDiagnostics {
         for (std::size_t i = 0; i < scene.getObjects().size(); ++i)
             out << objectReport(scene.getObjects()[i], i);
 
+        out << qualitySummary(scene);
         const std::vector<std::string> issues = validateScene(scene);
         out << "\n-- Validation --\n";
         if (issues.empty()) out << "No scene data issues detected.\n";
