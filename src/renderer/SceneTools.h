@@ -79,7 +79,7 @@ private:
         const auto& left = a.getObjects();
         const auto& right = b.getObjects();
         for (std::size_t i = 0; i < left.size(); ++i) {
-            if (left[i].mesh != right[i].mesh ||
+            if (left[i].mesh != right[i].mesh || left[i].name != right[i].name ||
                 !sameVec(left[i].transform.position, right[i].transform.position) ||
                 !sameVec(left[i].transform.rotation, right[i].transform.rotation) ||
                 !sameVec(left[i].transform.scale, right[i].transform.scale) ||
@@ -217,7 +217,7 @@ namespace SceneDiagnostics {
     inline std::string objectReport(const SceneObject& object, std::size_t index) {
         std::ostringstream out;
         out << "  #" << std::setw(3) << index << "  "
-            << std::left << std::setw(9) << meshName(object.mesh) << std::right
+            << std::left << std::setw(18) << object.name << std::setw(9) << meshName(object.mesh) << std::right
             << " pos=" << vectorString(object.transform.position)
             << " rot=" << vectorString(object.transform.rotation)
             << " scale=" << vectorString(object.transform.scale)
@@ -251,13 +251,13 @@ namespace SceneDiagnostics {
     inline bool writeObjectCsv(const Scene& scene, const std::string& path) {
         std::ofstream file(path, std::ios::out | std::ios::trunc);
         if (!file) return false;
-        file << "index,mesh,selected,pos_x,pos_y,pos_z,rot_x,rot_y,rot_z,"
+        file << "index,name,mesh,selected,pos_x,pos_y,pos_z,rot_x,rot_y,rot_z,"
                 "scale_x,scale_y,scale_z,spin_x,spin_y,spin_z,animated,physics_enabled,visible\n";
         file << std::fixed << std::setprecision(6);
         const auto& objects = scene.getObjects();
         for (std::size_t i = 0; i < objects.size(); ++i) {
             const SceneObject& object = objects[i];
-            file << i << ',' << csvEscape(meshName(object.mesh)) << ','
+            file << i << ',' << csvEscape(object.name) << ',' << csvEscape(meshName(object.mesh)) << ','
                  << (i == scene.getSelectedIndex() ? "true" : "false") << ','
                  << object.transform.position.x << ','
                  << object.transform.position.y << ','
