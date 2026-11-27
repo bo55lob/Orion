@@ -86,6 +86,10 @@ private:
                 left[i].parentIndex != right[i].parentIndex ||
                 left[i].collisionLayer != right[i].collisionLayer ||
                 left[i].collisionMask != right[i].collisionMask ||
+                std::abs(left[i].mass - right[i].mass) >= 0.000001f ||
+                std::abs(left[i].restitution - right[i].restitution) >= 0.000001f ||
+                std::abs(left[i].friction - right[i].friction) >= 0.000001f ||
+                std::abs(left[i].gravityScale - right[i].gravityScale) >= 0.000001f ||
                 !sameVec(left[i].transform.position, right[i].transform.position) ||
                 !sameVec(left[i].transform.rotation, right[i].transform.rotation) ||
                 !sameVec(left[i].transform.scale, right[i].transform.scale) ||
@@ -213,6 +217,15 @@ namespace SceneDiagnostics {
                 (object.collisionLayer & (object.collisionLayer - 1u)) != 0)
                 issues.push_back("Object #" + std::to_string(i) +
                     " has an invalid collision layer; exactly one bit must be set.");
+            if (!std::isfinite(object.mass) || object.mass <= 0.0f ||
+                !std::isfinite(object.restitution) || object.restitution < 0.0f ||
+                object.restitution > 1.0f ||
+                !std::isfinite(object.friction) || object.friction < 0.0f ||
+                object.friction > 1.0f ||
+                !std::isfinite(object.gravityScale) || object.gravityScale < 0.0f ||
+                object.gravityScale > 4.0f)
+                issues.push_back("Object #" + std::to_string(i) +
+                    " has invalid mass, restitution, friction, or gravity scale.");
             if (object.mesh == MeshType::Floor && i != 0)
                 issues.push_back("Floor mesh found at non-protected index #" +
                     std::to_string(i) + ".");
@@ -293,7 +306,11 @@ namespace SceneDiagnostics {
             << " parent=" << (object.parentIndex >= 0
                 ? std::to_string(object.parentIndex) : "root")
             << " layer=" << object.collisionLayer
-            << " mask=" << object.collisionMask << '\n';
+            << " mask=" << object.collisionMask
+            << " mass=" << object.mass
+            << " restitution=" << object.restitution
+            << " friction=" << object.friction
+            << " gravityScale=" << object.gravityScale << '\n';
         return out.str();
     }
 
@@ -323,7 +340,7 @@ namespace SceneDiagnostics {
         std::ofstream file(path, std::ios::out | std::ios::trunc);
         if (!file) return false;
         file << "index,name,mesh,selected,pos_x,pos_y,pos_z,rot_x,rot_y,rot_z,"
-                "scale_x,scale_y,scale_z,spin_x,spin_y,spin_z,animated,physics_enabled,visible,parent,collision_layer,collision_mask\n";
+                "scale_x,scale_y,scale_z,spin_x,spin_y,spin_z,animated,physics_enabled,visible,parent,collision_layer,collision_mask,mass,restitution,friction,gravity_scale\n";
         file << std::fixed << std::setprecision(6);
         const auto& objects = scene.getObjects();
         for (std::size_t i = 0; i < objects.size(); ++i) {
@@ -347,7 +364,11 @@ namespace SceneDiagnostics {
                  << (object.visible ? "true" : "false") << ','
                  << object.parentIndex << ','
                  << object.collisionLayer << ','
-                 << object.collisionMask << '\n';
+                 << object.collisionMask << ','
+                 << object.mass << ','
+                 << object.restitution << ','
+                 << object.friction << ','
+                 << object.gravityScale << '\n';
         }
         file.flush();
         return file.good();
