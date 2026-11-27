@@ -115,7 +115,7 @@ int main() {
     const VkShaderModule fragmentShader = pipelineManager.compileAndLoadShader(
         shaderDirectory + "/triangle.frag.spv", VK_SHADER_STAGE_FRAGMENT_BIT);
     VkPushConstantRange transformRange{};
-    transformRange.stageFlags = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
+    transformRange.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
     transformRange.offset = 0;
     transformRange.size = sizeof(float) * 32;
     const VkPipelineLayout pipelineLayout = pipelineManager.createPipelineLayout({}, &transformRange);
@@ -616,19 +616,6 @@ int main() {
             std::copy(model.values.begin(), model.values.end(), pushData.begin() + 16);
             vkCmdPushConstants(commandBuffer, pipelineLayout, VK_SHADER_STAGE_VERTEX_BIT,
                 0, static_cast<uint32_t>(sizeof(pushData)), pushData.data());
-            std::array<float, 4> tint{1.0f, 1.0f, 1.0f, 1.0f};
-            switch (object.material) {
-            case MaterialPreset::Default:  tint = {1.0f, 1.0f, 1.0f, 1.0f}; break;
-            case MaterialPreset::Ruby:     tint = {1.0f, 0.24f, 0.29f, 1.0f}; break;
-            case MaterialPreset::Emerald:  tint = {0.24f, 1.0f, 0.48f, 1.0f}; break;
-            case MaterialPreset::Sapphire: tint = {0.24f, 0.48f, 1.0f, 1.0f}; break;
-            case MaterialPreset::Gold:     tint = {1.0f, 0.72f, 0.18f, 1.0f}; break;
-            case MaterialPreset::Violet:   tint = {0.72f, 0.32f, 1.0f, 1.0f}; break;
-            case MaterialPreset::Ice:      tint = {0.35f, 0.92f, 1.0f, 1.0f}; break;
-            }
-            if (object.mesh == MeshType::Floor) tint = {1.0f, 1.0f, 1.0f, 1.0f};
-            vkCmdPushConstants(commandBuffer, pipelineLayout, VK_SHADER_STAGE_FRAGMENT_BIT,
-                0, static_cast<uint32_t>(sizeof(tint)), tint.data());
             vkCmdDrawIndexed(commandBuffer, indexCount, 1, 0, 0, 0);
         }
         vkCmdEndRenderPass(commandBuffer);
