@@ -8,9 +8,12 @@ Orion is an experimental C++17 Vulkan 3D engine and scene-editor project built w
 - Indexed cube, floor, sphere, and cylinder meshes with vertex normals, directional lighting, procedural surface checkers, and a world-space editor grid.
 - First-person camera navigation, adjustable field of view, delta-time animation, and a frame-rate cap to avoid unnecessary GPU usage.
 - A separate clickable **Orion Editor** window with a selectable scene hierarchy, camera focus on the selected object, object creation/duplication/deletion, three-axis rotation, per-object spin toggling, selected-object focus, automatic scene framing, camera reset, physics controls, undo/redo, and scene save/load.
-- Scene validation, object reports, and CSV export.
-- Lightweight gravity, floor bounce, approximate axis-aligned object collisions, and controls to drop or toss selected objects.
-- Versioned scene files. The loader supports scene format versions 1 and 2; version 2 stores physics state.
+- Scene validation, object reports, CSV export, duplicate-name and missing-import checks, and undo/redo snapshots that track imported asset paths.
+- Object isolation, visibility inversion, origin alignment, transform reset, mirroring, arrays (linear, grid, vertical, radial), and scene-grounding tools.
+- Lightweight gravity, floor bounce, approximate axis-aligned object collisions, pause/single-step controls, and controls to drop, toss, or stop selected objects.
+- Runtime SPIR-V hot reload with stability detection and pipeline replacement after the Vulkan device is idle.
+- Live renderer diagnostics including CPU/GPU timing, draw calls, triangle count, visible objects, culled objects, and loaded assets.
+- Versioned scene files. The current loader reads scene format versions 1 through 5; version 5 stores imported asset paths.
 
 ## Build requirements
 
@@ -47,7 +50,9 @@ The editor window is the primary way to manipulate scene objects. Press **F10** 
 
 - **Viewport:** WASD to move, right mouse button to look, mouse wheel to adjust field of view, Shift to sprint, R to reset the camera, Escape to release the mouse or exit.
 - **Editor:** buttons cover object creation, selection, transforms, physics, undo/redo, animation, and scene save/load.
-- **Additional keyboard tools:** F2 prints a scene report, F3 exports `orion_scene_objects.csv`, and F4 writes `orion_scene_report.txt`.
+- **Additional keyboard tools:** F1 resets the scene; Ctrl+F1 validates it; F2 prints a scene report; F3 exports `orion_scene_objects.csv`; F4 writes `orion_scene_report.txt`; Ctrl+F5 reloads compiled SPIR-V shaders.
+- **Scene editing:** F8 isolates the selected object; Ctrl+Shift+H inverts visibility; Home grounds it; Ctrl+Shift+X/Y/Z aligns it with the world origin; Ctrl+Shift+R/S resets rotation/scale; Ctrl+Shift+M/N mirrors it; Ctrl+Shift+T rotates it 90 degrees; Ctrl+Shift+D creates a linear array; Ctrl+Alt+G/V/R creates a grid, vertical stack, or radial array; Ctrl+Alt+F stops its motion.
+- **Shader iteration:** edit a shader in `shaders/` and rebuild the shader target while Orion is running. Orion watches the generated SPIR-V files and reloads the graphics pipeline after the files stop changing. A failed reload keeps the previous pipeline active.
 
 Scene files are saved as `orion_scene.txt` in the program's current working directory.
 
