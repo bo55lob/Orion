@@ -213,7 +213,7 @@ int main() {
     Uint64 titleUpdateTime = previousFrameTime;
     uint32_t titleFrameCount = 0;
 
-    std::cout << "Controls: WASD move, right mouse look, wheel FOV, 1/2/3 spawn, Backspace delete last, Delete remove selected, Ctrl+D duplicate selected, Tab select object, arrows move X/Z, PageUp/PageDown move Y, Q/E rotate Y, keypad 4/6 rotate X, keypad 8/2 rotate Z, I/K scale Y, J/L scale X, U/O scale Z, +/- uniform scale, F5 save, F9 load, F1 reset scene, Ctrl+Z undo, Ctrl+Y redo, F2 report, F3 export CSV, F4 diagnostics, T reset selected transform, G toggle selected spin, P pause, Shift sprint, R reset camera, Escape releases mouse or exits.\n";
+    std::cout << "Controls: WASD move, right mouse look, wheel FOV, 1/2/3 spawn, Backspace delete last, Delete remove selected, Ctrl+D duplicate selected, Tab select object, arrows move X/Z, PageUp/PageDown move Y, Q/E rotate Y, keypad 4/6 rotate X, keypad 8/2 rotate Z, I/K scale Y, J/L scale X, U/O scale Z, +/- uniform scale, F5 save, F9 load, F1 reset scene, Ctrl+Z undo, Ctrl+Y redo, F2 report, F3 export CSV, F4 diagnostics, F10 show/hide editor, T reset selected transform, G toggle selected spin, P pause, Shift sprint, R reset camera, Escape releases mouse or exits.\n";
 
     auto recreateSwapchain = [&]() -> bool {
         int width = 0;
@@ -291,6 +291,13 @@ int main() {
         SDL_Event event{};
         while (SDL_PollEvent(&event)) {
             if (editorUI.handleEvent(event)) continue;
+            if ((event.type == SDL_KEYDOWN || event.type == SDL_KEYUP) &&
+                event.key.windowID != SDL_GetWindowID(windowManager.getWindow())) continue;
+            if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
+                event.key.keysym.sym == SDLK_F10) {
+                editorUI.toggleVisibility();
+                continue;
+            }
             if (event.type == SDL_QUIT ||
                 (event.type == SDL_WINDOWEVENT &&
                  event.window.event == SDL_WINDOWEVENT_CLOSE)) {
