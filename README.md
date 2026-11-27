@@ -11,11 +11,12 @@ Orion is an experimental C++17 Vulkan 3D engine and scene-editor project built w
 - Scene validation, object reports, CSV export, duplicate-name and missing-import checks, and undo/redo snapshots that track imported asset paths.
 - Object isolation, visibility inversion, origin alignment, transform reset, mirroring, arrays (linear, grid, vertical, radial), and scene-grounding tools.
 - Parent/child workflows: select a child, select its intended parent, then use **Ctrl+P** or the editor's **PARENT LAST -> CURRENT** action. **Ctrl+Shift+P** unparents the selected object. The editor can navigate to a selected object's parent or first child.
-- Lightweight gravity, floor bounce, approximate axis-aligned object collisions, pause/single-step controls, and controls to drop, toss, or stop selected objects.
+- Lightweight gravity and approximate axis-aligned collisions, now with eight selectable collision layers, reciprocal collision masks, per-object layer-1 filtering, pause/single-step controls, and drop/toss/stop tools.
+- Sweep-and-prune physics broadphase sorts object bounds on the X axis before narrow-phase tests, avoiding the previous unconditional all-pairs scan in sparse scenes. Live physics diagnostics show broadphase candidates, narrow-phase tests, and resolved contacts.
 - Runtime SPIR-V hot reload with stability detection and pipeline replacement after the Vulkan device is idle.
 - Live renderer diagnostics including CPU/GPU timing, draw calls, triangle count, visible objects, culled objects, and loaded assets.
 - Indexed OBJ imports that reuse vertices with matching position/normal indices, reducing duplicate GPU vertex data while preserving flat-shaded faces; bounded import sizes prevent oversized meshes.
-- Versioned scene files. The current loader reads scene format versions 1 through 6; version 6 stores object parent relationships while retaining backwards compatibility with earlier files.
+- Versioned scene files. The current loader reads scene format versions 1 through 7; version 7 stores parent relationships plus collision layers and masks while retaining backwards compatibility with earlier files.
 - A hierarchical scene graph with inherited position, rotation, scale and visibility. Parent transforms affect child rendering and scene bounds; deleting a parent also deletes its descendants. Parented objects use local transforms and cannot run independent dynamic physics.
 
 ## Build requirements
