@@ -70,8 +70,16 @@ public:
 
     void toggleVisibility() {
         if (!available) return;
-        if (SDL_GetWindowFlags(window) & SDL_WINDOW_HIDDEN) SDL_ShowWindow(window);
-        else SDL_HideWindow(window);
+        if (SDL_GetWindowFlags(window) & SDL_WINDOW_HIDDEN) {
+            SDL_ShowWindow(window);
+        } else {
+            if (renaming) {
+                renaming = false;
+                SDL_StopTextInput();
+                setStatus("RENAME CANCELLED");
+            }
+            SDL_HideWindow(window);
+        }
     }
 
     // Returns true when the event belongs to the editor window and should not
@@ -94,6 +102,11 @@ public:
         if (eventWindow != windowId) return false;
 
         if (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_CLOSE) {
+            if (renaming) {
+                renaming = false;
+                SDL_StopTextInput();
+                setStatus("RENAME CANCELLED");
+            }
             SDL_HideWindow(window);
             return true;
         }
@@ -263,28 +276,30 @@ public:
             text(22, 187, surfaceValues.str(), 1, 171, 205, 222);
         }
 
-        const int pauseX = std::max(18, width - 416);
-        const bool pauseHover = mouseX >= pauseX && mouseX < pauseX + 124 &&
+        // Keep the three fixed controls separate even at the editor's minimum width.
+        const int pauseX = 16;
+        const int importAllX = 134;
+        const int importX = 252;
+        const int fixedButtonWidth = 110;
+        const bool pauseHover = mouseX >= pauseX && mouseX < pauseX + fixedButtonWidth &&
             mouseY >= 72 && mouseY < 90;
-        fill(pauseX, 72, 124, 18, pauseHover ? 54 : 36,
+        fill(pauseX, 72, fixedButtonWidth, 18, pauseHover ? 54 : 36,
             pauseHover ? 105 : 45, pauseHover ? 145 : 58);
         const std::string pauseLabel = scene.isSimulationPaused() ? "RESUME (F11)" : "PAUSE (F11)";
         text(pauseX + 5, 78, pauseLabel, 1, 235, 241, 248);
-        buttons.push_back({pauseX, 72, 124, 18, pauseLabel, Action::ToggleSimulation});
-        const int importAllX = std::max(18, width - 282);
-        const bool importAllHover = mouseX >= importAllX && mouseX < importAllX + 124 &&
+        buttons.push_back({pauseX, 72, fixedButtonWidth, 18, pauseLabel, Action::ToggleSimulation});
+        const bool importAllHover = mouseX >= importAllX && mouseX < importAllX + fixedButtonWidth &&
             mouseY >= 72 && mouseY < 90;
-        fill(importAllX, 72, 124, 18, importAllHover ? 54 : 36,
+        fill(importAllX, 72, fixedButtonWidth, 18, importAllHover ? 54 : 36,
             importAllHover ? 105 : 45, importAllHover ? 145 : 58);
         text(importAllX + 5, 78, "IMPORT ALL (F7)", 1, 235, 241, 248);
-        buttons.push_back({importAllX, 72, 124, 18, "IMPORT ALL (F7)", Action::ImportAllObj});
-        const int importX = std::max(18, width - 148);
-        const bool importHover = mouseX >= importX && mouseX < importX + 130 &&
+        buttons.push_back({importAllX, 72, fixedButtonWidth, 18, "IMPORT ALL (F7)", Action::ImportAllObj});
+        const bool importHover = mouseX >= importX && mouseX < importX + fixedButtonWidth &&
             mouseY >= 72 && mouseY < 90;
-        fill(importX, 72, 130, 18, importHover ? 54 : 36,
+        fill(importX, 72, fixedButtonWidth, 18, importHover ? 54 : 36,
             importHover ? 105 : 45, importHover ? 145 : 58);
         text(importX + 5, 78, "IMPORT OBJ (F6)", 1, 235, 241, 248);
-        buttons.push_back({importX, 72, 130, 18, "IMPORT OBJ (F6)", Action::ImportNextObj});
+        buttons.push_back({importX, 72, fixedButtonWidth, 18, "IMPORT OBJ (F6)", Action::ImportNextObj});
         const std::string renameLabel = renaming ? "ENTER SAVE / ESC CANCEL" : "RENAME SELECTED";
         fill(16, 204, width - 32, 18, renaming ? 48 : 36, renaming ? 89 : 45, renaming ? 126 : 58);
         text(22, 209, renameLabel, 1, 235, 241, 248);
