@@ -8,7 +8,7 @@
 
 // Lightweight CPU-side scene representation. Rendering resources remain owned
 // by the renderer, keeping scene data independent of Vulkan handles.
-enum class MeshType { Cube, Floor, Sphere };
+enum class MeshType { Cube, Floor, Sphere, Cylinder };
 
 struct SceneObject {
     MeshType mesh = MeshType::Cube;
@@ -28,7 +28,9 @@ public:
             {MeshType::Cube, {{1.35f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, {0.72f, 0.72f, 0.72f}},
                 {-0.45f, 0.5f, 0.0f}},
             {MeshType::Sphere, {{0.0f, -0.2f, -2.0f}, {0.0f, 0.0f, 0.0f}, {1.25f, 1.25f, 1.25f}},
-                {0.0f, 0.35f, 0.0f}}
+                {0.0f, 0.35f, 0.0f}},
+            {MeshType::Cylinder, {{2.7f, -0.1f, -1.5f}, {0.0f, 0.0f, 0.0f}, {0.9f, 1.1f, 0.9f}},
+                {0.0f, 0.45f, 0.0f}}
         };
     }
 
