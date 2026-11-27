@@ -282,12 +282,29 @@ public:
             parentIndex >= objects.size() || childIndex == parentIndex ||
             objects[childIndex].physicsEnabled || objects[parentIndex].physicsEnabled) return false;
         int ancestor = static_cast<int>(parentIndex);
-        size_t depth = 0;
+        size_t parentDepth = 0;
         constexpr size_t maximumHierarchyDepth = 256;
         while (ancestor >= 0) {
-            if (static_cast<size_t>(ancestor) == childIndex ||
-                ++depth > maximumHierarchyDepth) return false;
+            if (static_cast<size_t>(ancestor) >= objects.size() ||
+                static_cast<size_t>(ancestor) == childIndex ||
+                ++parentDepth > maximumHierarchyDepth) return false;
             ancestor = objects[static_cast<size_t>(ancestor)].parentIndex;
+        }
+
+        // Account for the child's existing descendants as well as the new
+        // parent chain. Checking only the parent's ancestry could create a
+        // hierarchy deeper than the limit in one operation.
+        size_t childSubtreeDepth = 0;
+        std::vector<std::pair<size_t, size_t>> pending{{childIndex, 0}};
+        while (!pending.empty()) {
+            const auto current = pending.back();
+            pending.pop_back();
+            childSubtreeDepth = std::max(childSubtreeDepth, current.second);
+            if (parentDepth + 1 + current.second > maximumHierarchyDepth) return false;
+            for (size_t i = 1; i < objects.size(); ++i) {
+                if (objects[i].parentIndex == static_cast<int>(current.first))
+                    pending.emplace_back(i, current.second + 1);
+            }
         }
         objects[childIndex].parentIndex = static_cast<int>(parentIndex);
         return true;
