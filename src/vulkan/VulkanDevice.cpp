@@ -7,6 +7,65 @@
 #include <vector>
 
 namespace {
+constexpr const char* VALIDATION_LAYER = "VK_LAYER_KHRONOS_validation";
+
+bool hasInstanceLayer(const char* requestedLayer) {
+    uint32_t count = 0;
+    if (vkEnumerateInstanceLayerProperties(&count, nullptr) != VK_SUCCESS) return false;
+    std::vector<VkLayerProperties> layers(count);
+    if (vkEnumerateInstanceLayerProperties(&count, layers.data()) != VK_SUCCESS) return false;
+    for (const auto& layer : layers) {
+        if (std::strcmp(layer.layerName, requestedLayer) == 0) return true;
+    }
+    return false;
+}
+
+bool hasInstanceExtension(const char* requestedExtension) {
+    uint32_t count = 0;
+    if (vkEnumerateInstanceExtensionProperties(nullptr, &count, nullptr) != VK_SUCCESS) return false;
+    std::vector<VkExtensionProperties> extensions(count);
+    if (vkEnumerateInstanceExtensionProperties(nullptr, &count, extensions.data()) != VK_SUCCESS) return false;
+    for (const auto& extension : extensions) {
+        if (std::strcmp(extension.extensionName, requestedExtension) == 0) return true;
+    }
+    return false;
+}
+
+VKAPI_ATTR VkBool32 VKAPI_CALL debugCallback(
+    VkDebugUtilsMessageSeverityFlagBitsEXT severity,
+    VkDebugUtilsMessageTypeFlagsEXT,
+    const VkDebugUtilsMessengerCallbackDataEXT* callbackData,
+    void*) {
+    const char* level = severity & VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT ? "ERROR" :
+        severity & VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT ? "WARNING" : "INFO";
+    std::cerr << "[Vulkan " << level << "] "
+              << (callbackData && callbackData->pMessage ? callbackData->pMessage : "(no message)")
+              << '\n';
+    return VK_FALSE;
+}
+
+VkResult createDebugMessenger(VkInstance instance, VkDebugUtilsMessengerEXT* messenger) {
+    auto createFunction = reinterpret_cast<PFN_vkCreateDebugUtilsMessengerEXT>(
+        vkGetInstanceProcAddr(instance, "vkCreateDebugUtilsMessengerEXT"));
+    if (!createFunction) return VK_ERROR_EXTENSION_NOT_PRESENT;
+
+    VkDebugUtilsMessengerCreateInfoEXT info{};
+    info.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_MESSENGER_CREATE_INFO_EXT;
+    info.messageSeverity = VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT |
+                           VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT;
+    info.messageType = VK_DEBUG_UTILS_MESSAGE_TYPE_GENERAL_BIT_EXT |
+                       VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT |
+                       VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT;
+    info.pfnUserCallback = debugCallback;
+    return createFunction(instance, &info, nullptr, messenger);
+}
+
+void destroyDebugMessenger(VkInstance instance, VkDebugUtilsMessengerEXT messenger) {
+    auto destroyFunction = reinterpret_cast<PFN_vkDestroyDebugUtilsMessengerEXT>(
+        vkGetInstanceProcAddr(instance, "vkDestroyDebugUtilsMessengerEXT"));
+    if (destroyFunction && messenger != VK_NULL_HANDLE) destroyFunction(instance, messenger, nullptr);
+}
+
 bool supportsSwapchainExtension(VkPhysicalDevice candidate) {
     uint32_t count = 0;
     if (vkEnumerateDeviceExtensionProperties(candidate, nullptr, &count, nullptr) != VK_SUCCESS) {
@@ -19,9 +78,7 @@ bool supportsSwapchainExtension(VkPhysicalDevice candidate) {
     }
 
     for (const auto& extension : extensions) {
-        if (std::strcmp(extension.extensionName, VK_KHR_SWAPCHAIN_EXTENSION_NAME) == 0) {
-            return true;
-        }
+        if (std::strcmp(extension.extensionName, VK_KHR_SWAPCHAIN_EXTENSION_NAME) == 0) return true;
     }
     return false;
 }
@@ -45,6 +102,21 @@ bool VulkanDevice::initialize(SDL_Window* window) {
         return false;
     }
 
+#ifndef NDEBUG
+    validationEnabled = hasInstanceLayer(VALIDATION_LAYER);
+    if (!validationEnabled) {
+        std::cerr << "Vulkan validation layer unavailable; continuing without validation. "
+                     "Install the Vulkan SDK to enable VK_LAYER_KHRONOS_validation.\n";
+    }
+#endif
+
+    const bool debugUtilsAvailable = hasInstanceExtension(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
+    if (validationEnabled && debugUtilsAvailable) {
+        extensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
+    } else if (validationEnabled) {
+        std::cerr << "VK_EXT_debug_utils unavailable; validation output may not be visible.\n";
+    }
+
     VkApplicationInfo appInfo{};
     appInfo.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
     appInfo.pApplicationName = "Orion";
@@ -58,11 +130,24 @@ bool VulkanDevice::initialize(SDL_Window* window) {
     instanceInfo.pApplicationInfo = &appInfo;
     instanceInfo.enabledExtensionCount = static_cast<uint32_t>(extensions.size());
     instanceInfo.ppEnabledExtensionNames = extensions.data();
+    if (validationEnabled) {
+        instanceInfo.enabledLayerCount = 1;
+        instanceInfo.ppEnabledLayerNames = &VALIDATION_LAYER;
+    }
 
     VkResult result = vkCreateInstance(&instanceInfo, nullptr, &instance);
     if (result != VK_SUCCESS) {
         std::cerr << "vkCreateInstance failed: " << result << '\n';
         return false;
+    }
+
+    if (validationEnabled && debugUtilsAvailable) {
+        result = createDebugMessenger(instance, &debugMessenger);
+        if (result != VK_SUCCESS) {
+            std::cerr << "Could not create Vulkan debug messenger: " << result << '\n';
+            shutdown();
+            return false;
+        }
     }
 
     if (SDL_Vulkan_CreateSurface(window, instance, &surface) != SDL_TRUE) {
@@ -88,9 +173,7 @@ bool VulkanDevice::initialize(SDL_Window* window) {
     }
 
     for (VkPhysicalDevice candidate : devices) {
-        if (!supportsSwapchainExtension(candidate)) {
-            continue;
-        }
+        if (!supportsSwapchainExtension(candidate)) continue;
 
         uint32_t familyCount = 0;
         vkGetPhysicalDeviceQueueFamilyProperties(candidate, &familyCount, nullptr);
@@ -99,9 +182,7 @@ bool VulkanDevice::initialize(SDL_Window* window) {
 
         for (uint32_t i = 0; i < familyCount; ++i) {
             if (families[i].queueCount == 0 ||
-                (families[i].queueFlags & VK_QUEUE_GRAPHICS_BIT) == 0) {
-                continue;
-            }
+                (families[i].queueFlags & VK_QUEUE_GRAPHICS_BIT) == 0) continue;
 
             VkBool32 canPresent = VK_FALSE;
             result = vkGetPhysicalDeviceSurfaceSupportKHR(candidate, i, surface, &canPresent);
@@ -111,9 +192,7 @@ bool VulkanDevice::initialize(SDL_Window* window) {
                 break;
             }
         }
-        if (physicalDevice != VK_NULL_HANDLE) {
-            break;
-        }
+        if (physicalDevice != VK_NULL_HANDLE) break;
     }
 
     if (physicalDevice == VK_NULL_HANDLE) {
@@ -150,6 +229,8 @@ bool VulkanDevice::initialize(SDL_Window* window) {
         shutdown();
         return false;
     }
+    std::cout << "Selected Vulkan device. Validation: "
+              << (validationEnabled ? "enabled" : "disabled") << ".\n";
     return true;
 }
 
@@ -171,9 +252,12 @@ void VulkanDevice::shutdown() {
         surface = VK_NULL_HANDLE;
     }
     if (instance != VK_NULL_HANDLE) {
+        destroyDebugMessenger(instance, debugMessenger);
+        debugMessenger = VK_NULL_HANDLE;
         vkDestroyInstance(instance, nullptr);
         instance = VK_NULL_HANDLE;
     }
     physicalDevice = VK_NULL_HANDLE;
     graphicsQueueFamilyIndex = UINT32_MAX;
+    validationEnabled = false;
 }
