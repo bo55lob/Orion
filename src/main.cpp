@@ -1181,7 +1181,8 @@ int main() {
                 << " | Culled " << frustumCulledObjects
                 << " | Draws " << renderedDrawCalls
                 << " | Tris " << renderedTriangles
-                << " | Phys " << scene.getPhysicsBroadphaseCandidates()
+                << " | Phys " << scene.getPhysicsSubstepsThisUpdate() << " steps "
+                << scene.getPhysicsBroadphaseCandidates()
                 << "/" << scene.getPhysicsNarrowPhaseTests()
                 << "/" << scene.getPhysicsResolvedCollisions()
                 << " | Assets " << importedMeshPaths.size()
