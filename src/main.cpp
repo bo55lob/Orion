@@ -55,7 +55,7 @@ std::array<FrustumPlane, 6> extractFrustumPlanes(const Mat4& viewProjection) {
     }};
 }
 
-float objectBoundingRadius(const SceneObject& object) {
+float objectBoundingRadius(const SceneObject& object, Vec3 worldScale) {
     float baseRadius = 0.9f;
     switch (object.mesh) {
     case MeshType::Floor: return 0.0f; // Large ground plane is intentionally not culled.
@@ -64,8 +64,7 @@ float objectBoundingRadius(const SceneObject& object) {
     case MeshType::Cylinder: baseRadius = 1.1f; break;
     case MeshType::Imported: baseRadius = 1.8f; break; // Imported meshes are normalized on load.
     }
-    const Vec3 scale = object.transform.scale;
-    return baseRadius * std::max({std::abs(scale.x), std::abs(scale.y), std::abs(scale.z)});
+    return baseRadius * std::max({std::abs(worldScale.x), std::abs(worldScale.y), std::abs(worldScale.z)});
 }
 
 bool sphereInsideFrustum(const std::array<FrustumPlane, 6>& planes,
@@ -394,7 +393,7 @@ int main() {
 
     std::cout << "Use the clickable Orion Editor window for scene creation, selection, transforms, history, and save/load.\n"
               << "F6 imports next OBJ, F7 imports all OBJ files. F11 pauses/resumes simulation; F12 advances one frame while paused. F5 saves, F9 loads scene and restores its OBJ assets.\n"
-              << "F8 isolates the selected object. Ctrl+Shift+H inverts object visibility. Home grounds the selected object. Ctrl+F1 validates the scene.\n"
+              << "F8 isolates the selected object. Ctrl+Shift+H inverts object visibility. Home grounds the selected object. Ctrl+F1 validates the scene.\n"              << "Select a child, then its parent: Ctrl+P attaches the previous selection. Ctrl+Shift+P unparents the current selection.\n"
               << "Ctrl+F5 manually reloads compiled SPIR-V shaders. Rebuild shader sources while Orion runs for automatic hot reload.\n"
               << "Ctrl+Shift+X/Y/Z aligns the selected object to the matching world origin axis. Ctrl+Shift+R resets rotation; Ctrl+Shift+S resets scale.\n"
               << "Ctrl+Shift+M mirrors across world X; Ctrl+Shift+N mirrors across world Z. Ctrl+Shift+T rotates 90 degrees. Ctrl+Shift+D creates a four-copy row.\n"
@@ -529,7 +528,23 @@ int main() {
                 event.button.button == SDL_BUTTON_RIGHT && !mouseCaptured) {
                 if (SDL_SetRelativeMouseMode(SDL_TRUE) == 0) mouseCaptured = true;
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
-                event.key.keysym.sym == SDLK_p) {
+                event.key.keysym.sym == SDLK_p && (event.key.keysym.mod & KMOD_CTRL) &&
+                (event.key.keysym.mod & KMOD_SHIFT)) {
+                sceneHistory.record(scene);
+                std::cout << (scene.unparentSelected()
+                    ? "Selected object detached from its parent; local transform retained.\n"
+                    : "Selected object has no parent.\n");
+                editorUI.draw();
+            } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
+                event.key.keysym.sym == SDLK_p && (event.key.keysym.mod & KMOD_CTRL)) {
+                sceneHistory.record(scene);
+                std::cout << (scene.parentPreviousSelectionToSelected()
+                    ? "Previous selection attached to current selection as its child.\n"
+                    : "Select the child first, then its parent; floor and cyclic parenting are not allowed.\n");
+                editorUI.draw();
+            } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
+                event.key.keysym.sym == SDLK_p &&
+                !(event.key.keysym.mod & (KMOD_CTRL | KMOD_ALT | KMOD_SHIFT))) {
                 scene.setAnimationEnabled(!scene.isAnimationEnabled());
                 std::cout << "Scene animation "
                           << (scene.isAnimationEnabled() ? "resumed." : "paused.") << '\n';
@@ -1028,11 +1043,14 @@ int main() {
         size_t frustumCulledObjects = 0;
         size_t renderedDrawCalls = 0;
         size_t renderedTriangles = 0;
-        for (const SceneObject& object : scene.getObjects()) {
+        for (size_t objectIndex = 0; objectIndex < scene.getObjects().size(); ++objectIndex) {
+            const SceneObject& object = scene.getObjects()[objectIndex];
             if (!object.visible) continue;
+            const Vec3 worldPosition = scene.worldPosition(objectIndex);
+            const Vec3 worldScale = scene.worldScale(objectIndex);
             if (object.mesh != MeshType::Floor &&
-                !sphereInsideFrustum(frustumPlanes, object.transform.position,
-                    objectBoundingRadius(object))) {
+                !sphereInsideFrustum(frustumPlanes, worldPosition,
+                    objectBoundingRadius(object, worldScale))) {
                 ++frustumCulledObjects;
                 continue;
             }
@@ -1062,7 +1080,7 @@ int main() {
             vkCmdBindVertexBuffers(commandBuffer, 0, 1, &vertexBuffer, &vertexOffset);
             vkCmdBindIndexBuffer(commandBuffer, indexBuffer, 0, VK_INDEX_TYPE_UINT32);
 
-            const Mat4 model = object.transform.modelMatrix();
+            const Mat4 model = scene.worldMatrix(objectIndex);
             const Mat4 mvp = projection * view * model;
             std::array<float, 32> pushData{};
             std::copy(mvp.values.begin(), mvp.values.end(), pushData.begin());
