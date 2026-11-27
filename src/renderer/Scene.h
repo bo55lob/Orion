@@ -175,15 +175,25 @@ public:
         return true;
     }
 
-    bool toggleSelectedLayerOneCollision() {
-        if (selectedIndex == 0 || selectedIndex >= objects.size()) return false;
-        objects[selectedIndex].collisionMask ^= 1u;
-        return (objects[selectedIndex].collisionMask & 1u) != 0;
+    bool toggleSelectedCollisionMask(int targetLayerNumber) {
+        if (selectedIndex == 0 || selectedIndex >= objects.size() ||
+            targetLayerNumber < 1 || targetLayerNumber > 32) return false;
+        const uint32_t bit = 1u << static_cast<uint32_t>(targetLayerNumber - 1);
+        objects[selectedIndex].collisionMask ^= bit;
+        return (objects[selectedIndex].collisionMask & bit) != 0;
     }
 
-    bool selectedCollidesWithLayerOne() const {
-        return selectedIndex < objects.size() &&
-            (objects[selectedIndex].collisionMask & 1u) != 0;
+    bool selectedCollisionMaskIncludes(int targetLayerNumber) const {
+        if (selectedIndex >= objects.size() ||
+            targetLayerNumber < 1 || targetLayerNumber > 32) return false;
+        const uint32_t bit = 1u << static_cast<uint32_t>(targetLayerNumber - 1);
+        return (objects[selectedIndex].collisionMask & bit) != 0;
+    }
+
+    bool resetSelectedCollisionMask() {
+        if (selectedIndex == 0 || selectedIndex >= objects.size()) return false;
+        objects[selectedIndex].collisionMask = 0xFFFFFFFFu;
+        return true;
     }
 
     static bool collisionLayersAllow(const SceneObject& a, const SceneObject& b) {
