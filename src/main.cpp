@@ -18,6 +18,7 @@
 #include "renderer/Camera.h"
 #include "renderer/Scene.h"
 #include "renderer/SceneTools.h"
+#include "renderer/EditorUI.h"
 #include "window/WindowManager.h"
 
 namespace {
@@ -200,6 +201,13 @@ int main() {
     Camera camera;
     Scene scene;
     SceneHistory sceneHistory;
+    EditorUI editorUI(scene, sceneHistory, camera);
+    if (editorUI.isAvailable()) {
+        std::cout << "Orion Editor window opened. Use its buttons to edit the scene.\n";
+        editorUI.draw();
+    } else {
+        std::cerr << "Could not create Orion Editor window; keyboard controls remain available.\n";
+    }
     float fieldOfViewDegrees = 45.0f;
     Uint64 previousFrameTime = SDL_GetTicks64();
     Uint64 titleUpdateTime = previousFrameTime;
@@ -282,6 +290,7 @@ int main() {
 
         SDL_Event event{};
         while (SDL_PollEvent(&event)) {
+            if (editorUI.handleEvent(event)) continue;
             if (event.type == SDL_QUIT ||
                 (event.type == SDL_WINDOWEVENT &&
                  event.window.event == SDL_WINDOWEVENT_CLOSE)) {
@@ -668,6 +677,7 @@ int main() {
             titleUpdateTime = titleNow;
             titleFrameCount = 0;
         }
+        editorUI.draw();
 
         // Keep the prototype renderer near 60 FPS instead of burning GPU
         // time producing frames faster than needed. Remove/configure this
