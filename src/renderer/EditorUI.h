@@ -136,7 +136,7 @@ public:
         y += 36;
         addButton(width, y, "ADD CYLINDER", Action::SpawnCylinder);
         addButton(width, y, "DUPLICATE", Action::Duplicate);
-        y += 28;
+        y += 22;
 
         section(width, y, "SELECTION");
         y += 23;
@@ -145,7 +145,7 @@ public:
         y += 36;
         addButton(width, y, "DELETE OBJECT", Action::DeleteSelected);
         addButton(width, y, "RESET TRANSFORM", Action::ResetTransform);
-        y += 28;
+        y += 22;
 
         section(width, y, "TRANSFORM");
         y += 23;
@@ -163,7 +163,10 @@ public:
             selectedForPhysics && selectedForPhysics->physicsEnabled ? "PHYSICS OFF" : "PHYSICS ON",
             Action::TogglePhysics);
         addButton(width, y, "DROP OBJECT", Action::DropObject);
-        y += 36;
+        y += 30;
+        addButton(width, y, "TOSS OBJECT", Action::LaunchObject);
+        addButton(width, y, "RESET PHYSICS", Action::ResetPhysics);
+        y += 30;
         addButton(width, y, "SCALE DOWN", Action::ScaleDown);
         addButton(width, y, "SCALE UP", Action::ScaleUp);
         y += 28;
@@ -192,7 +195,8 @@ private:
         SpawnCube, SpawnSphere, SpawnCylinder, Duplicate,
         SelectPrevious, SelectNext, DeleteSelected, ResetTransform,
         MoveLeft, MoveRight, MoveForward, MoveBack, RotateLeft, RotateRight,
-        TogglePhysics, DropObject, ScaleDown, ScaleUp, Undo, Redo, Save, Load, ResetScene, ToggleAnimation
+        TogglePhysics, DropObject, LaunchObject, ResetPhysics,
+        ScaleDown, ScaleUp, Undo, Redo, Save, Load, ResetScene, ToggleAnimation
     };
 
     struct Button { int x, y, w, h; std::string label; Action action; };
@@ -368,6 +372,24 @@ private:
             } else {
                 history.record(scene);
                 setStatus(scene.dropSelectedObject() ? "DROPPED - GRAVITY ENABLED" : "DROP FAILED");
+            }
+            break;
+        case Action::LaunchObject:
+            if (scene.getSelectedIndex() == 0 || !scene.getSelectedObject()) {
+                setStatus("SELECT AN OBJECT FIRST");
+            } else {
+                history.record(scene);
+                setStatus(scene.launchSelectedObject() ? "OBJECT TOSSED" : "TOSS FAILED");
+            }
+            break;
+        case Action::ResetPhysics:
+            if (scene.getSelectedIndex() == 0 || !scene.getSelectedObject()) {
+                setStatus("SELECT AN OBJECT FIRST");
+            } else {
+                history.record(scene);
+                SceneObject* unused = nullptr;
+                (void)unused;
+                setStatus(scene.toggleSelectedPhysics() ? "PHYSICS ENABLED" : "PHYSICS DISABLED");
             }
             break;
         case Action::ScaleDown: history.record(scene); scene.scaleSelected(-0.08f); setStatus("SCALED DOWN"); break;
