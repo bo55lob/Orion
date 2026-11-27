@@ -11,12 +11,14 @@ Orion is an experimental C++17 Vulkan 3D engine and scene-editor project built w
 - Scene validation, object reports, CSV export, duplicate-name and missing-import checks, and undo/redo snapshots that track imported asset paths.
 - Object isolation, visibility inversion, origin alignment, transform reset, mirroring, arrays (linear, grid, vertical, radial), and scene-grounding tools.
 - Parent/child workflows: select a child, select its intended parent, then use **Ctrl+P** or the editor's **PARENT LAST -> CURRENT** action. **Ctrl+Shift+P** unparents the selected object. The editor can navigate to a selected object's parent or first child.
-- Lightweight gravity and approximate axis-aligned collisions, now with eight selectable collision layers, reciprocal collision masks, per-object layer-1 filtering, pause/single-step controls, and drop/toss/stop tools.
+- Fixed 60 Hz physics stepping with up to four catch-up substeps per rendered frame, gravity scaling, 3D velocity integration, mass-weighted collision correction, restitution impulses, and friction response.
+- Per-object physics material values: mass, restitution, friction, and gravity scale. Eight selectable collision layers and reciprocal 32-bit collision masks control which bodies interact.
+- The editor exposes controls for all four physics material values, plus collision layers and masks. These properties are saved, restored, included in undo/redo, validation, scene reports and CSV exports.
 - Sweep-and-prune physics broadphase sorts object bounds on the X axis before narrow-phase tests, avoiding the previous unconditional all-pairs scan in sparse scenes. Live physics diagnostics show broadphase candidates, narrow-phase tests, and resolved contacts.
 - Runtime SPIR-V hot reload with stability detection and pipeline replacement after the Vulkan device is idle.
 - Live renderer diagnostics including CPU/GPU timing, draw calls, triangle count, visible objects, culled objects, and loaded assets.
 - Indexed OBJ imports that reuse vertices with matching position/normal indices, reducing duplicate GPU vertex data while preserving flat-shaded faces; bounded import sizes prevent oversized meshes.
-- Versioned scene files. The current loader reads scene format versions 1 through 7; version 7 stores parent relationships plus collision layers and masks while retaining backwards compatibility with earlier files.
+- Versioned scene files. The current loader reads scene format versions 1 through 8; version 8 stores parent relationships, collision filters, mass, restitution, friction and gravity scale while retaining backwards compatibility with earlier files.
 - A hierarchical scene graph with inherited position, rotation, scale and visibility. Parent transforms affect child rendering and scene bounds; deleting a parent also deletes its descendants. Parented objects use local transforms and cannot run independent dynamic physics.
 
 ## Build requirements
@@ -55,6 +57,8 @@ The editor window is the primary way to manipulate scene objects. Press **F10** 
 - **Viewport:** WASD to move, right mouse button to look, mouse wheel to adjust field of view, Shift to sprint, R to reset the camera, Escape to release the mouse or exit.
 - **Editor:** buttons cover object creation, selection, transforms, physics, undo/redo, animation, and scene save/load.
 - **Physics filters:** **LAYER N NEXT** cycles the selected object through eight collision layers. **MASK TARGET N NEXT** selects which layer's bit to edit in its collision mask; **MASK N ON/OFF** toggles that bit, and **RESET MASK ALL** restores all 32 mask bits. A pair collides only when both objects' masks include the other object's layer.
+- **Physics materials:** the editor's **MASS**, **BOUNCE**, **FRICTION**, and **GRAVITY** buttons adjust the selected object's physical behaviour. The inspector displays the current values.
+- **Editor scrolling:** scroll the mouse wheel over the lower tool panel to reach controls beyond the bottom of the window. The hierarchy list retains its own independent scrolling.
 - **Additional keyboard tools:** F1 resets the scene; Ctrl+F1 validates it; F2 prints a scene report; F3 exports `orion_scene_objects.csv`; F4 writes `orion_scene_report.txt`; Ctrl+F5 reloads compiled SPIR-V shaders.
 - **Scene editing:** F8 isolates the selected object; Ctrl+Shift+H inverts visibility; Home grounds it; Ctrl+Shift+X/Y/Z aligns it with the world origin; Ctrl+Shift+R/S resets rotation/scale; Ctrl+Shift+M/N mirrors it; Ctrl+Shift+T rotates it 90 degrees; Ctrl+Shift+D creates a linear array; Ctrl+Alt+G/V/R creates a grid, vertical stack, or radial array; Ctrl+Alt+F stops its motion; Ctrl+P parents the previous selection to the current selection; Ctrl+Shift+P unparents the current selection.
 - **Shader iteration:** edit a shader in `shaders/` and rebuild the shader target while Orion is running. Orion watches the generated SPIR-V files and reloads the graphics pipeline after the files stop changing. A failed reload keeps the previous pipeline active.
