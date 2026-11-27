@@ -506,10 +506,19 @@ int main() {
                     std::cout << "Nothing to redo.\n";
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 event.key.keysym.sym == SDLK_F8) {
-                sceneHistory.record(scene);
-                std::cout << (scene.isolateSelected()
-                    ? "Isolated selected object. F8 again will not restore visibility; use Show All.\n"
-                    : "Select a non-floor object to isolate.\n");
+                const bool validSelection = scene.getSelectedIndex() != 0 &&
+                    scene.getSelectedObject() != nullptr;
+                if (validSelection) {
+                    sceneHistory.record(scene);
+                    if (scene.isSelectedIsolated()) {
+                        scene.showAllObjects();
+                        std::cout << "Isolation cleared; all objects are visible.\n";
+                    } else if (scene.isolateSelected()) {
+                        std::cout << "Isolated selected object. Press F8 again to restore visibility.\n";
+                    }
+                } else {
+                    std::cout << "Select a non-floor object to isolate.\n";
+                }
                 editorUI.draw();
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
                 (event.key.keysym.mod & KMOD_CTRL) && (event.key.keysym.mod & KMOD_SHIFT) &&
