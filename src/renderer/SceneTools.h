@@ -227,12 +227,20 @@ namespace SceneDiagnostics {
                 static_cast<std::size_t>(object.parentIndex) < objects.size()) {
                 int ancestor = object.parentIndex;
                 std::size_t depth = 0;
-                while (ancestor >= 0 &&
-                    static_cast<std::size_t>(ancestor) < objects.size() &&
-                    ++depth <= 256) {
+                while (ancestor >= 0) {
+                    if (static_cast<std::size_t>(ancestor) >= objects.size()) {
+                        issues.push_back("Object #" + std::to_string(i) +
+                            " has an ancestor with an invalid parent index.");
+                        break;
+                    }
                     if (static_cast<std::size_t>(ancestor) == i) {
                         issues.push_back("Object #" + std::to_string(i) +
                             " is part of a parent cycle.");
+                        break;
+                    }
+                    if (++depth > 256) {
+                        issues.push_back("Object #" + std::to_string(i) +
+                            " exceeds the maximum hierarchy depth of 256.");
                         break;
                     }
                     ancestor = objects[static_cast<std::size_t>(ancestor)].parentIndex;
