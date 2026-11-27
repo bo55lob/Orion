@@ -118,6 +118,43 @@ public:
         scale.z = std::clamp(scale.z + amount, 0.15f, 4.0f);
     }
 
+    void resetSelectedTransform() {
+        if (selectedIndex == 0 || selectedIndex >= objects.size()) return;
+        SceneObject& object = objects[selectedIndex];
+        object.transform.position = {0.0f, 0.0f, 0.0f};
+        object.transform.rotation = {0.0f, 0.0f, 0.0f};
+        object.transform.scale = object.mesh == MeshType::Cube
+            ? Vec3{0.7f, 0.7f, 0.7f} : Vec3{1.0f, 1.0f, 1.0f};
+    }
+
+    void rotateSelectedAxis(Vec3 radians) {
+        if (selectedIndex == 0 || selectedIndex >= objects.size()) return;
+        Transform& transform = objects[selectedIndex].transform;
+        transform.rotation.x += radians.x;
+        transform.rotation.y += radians.y;
+        transform.rotation.z += radians.z;
+    }
+
+    void scaleSelectedAxes(Vec3 amount) {
+        if (selectedIndex == 0 || selectedIndex >= objects.size()) return;
+        Vec3& scale = objects[selectedIndex].transform.scale;
+        scale.x = std::clamp(scale.x + amount.x, 0.15f, 4.0f);
+        scale.y = std::clamp(scale.y + amount.y, 0.15f, 4.0f);
+        scale.z = std::clamp(scale.z + amount.z, 0.15f, 4.0f);
+    }
+
+    void toggleSelectedAnimation() {
+        if (selectedIndex == 0 || selectedIndex >= objects.size()) return;
+        Vec3& speed = objects[selectedIndex].rotationSpeed;
+        if (std::abs(speed.x) + std::abs(speed.y) + std::abs(speed.z) > 0.0001f) {
+            speed = {0.0f, 0.0f, 0.0f};
+            return;
+        }
+        if (objects[selectedIndex].mesh == MeshType::Cube) speed = {0.35f, 0.6f, 0.2f};
+        else if (objects[selectedIndex].mesh == MeshType::Sphere) speed = {0.0f, 0.45f, 0.0f};
+        else if (objects[selectedIndex].mesh == MeshType::Cylinder) speed = {0.0f, 0.55f, 0.0f};
+    }
+
     bool save(const char* path) const {
         std::ofstream file(path, std::ios::trunc);
         if (!file) return false;
