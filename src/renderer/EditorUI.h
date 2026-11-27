@@ -694,27 +694,20 @@ private:
         case Action::RotateLeft: history.record(scene); scene.rotateSelected(-turnStep); setStatus("ROTATED"); break;
         case Action::RotateRight: history.record(scene); scene.rotateSelected(turnStep); setStatus("ROTATED"); break;
         case Action::TogglePhysics:
-            if (scene.getSelectedIndex() == 0 || !scene.getSelectedObject()) {
-                setStatus("SELECT AN OBJECT FIRST");
-            } else {
-                history.record(scene);
-                setStatus(scene.toggleSelectedPhysics() ? "PHYSICS ENABLED" : "PHYSICS DISABLED");
-            }
-            break;
         case Action::DropObject:
-            if (scene.getSelectedIndex() == 0 || !scene.getSelectedObject()) {
-                setStatus("SELECT AN OBJECT FIRST");
-            } else {
-                history.record(scene);
-                setStatus(scene.dropSelectedObject() ? "DROPPED - GRAVITY ENABLED" : "DROP FAILED");
-            }
-            break;
         case Action::LaunchObject:
             if (scene.getSelectedIndex() == 0 || !scene.getSelectedObject()) {
                 setStatus("SELECT AN OBJECT FIRST");
+            } else if (scene.getSelectedObject()->parentIndex >= 0) {
+                setStatus("UNPARENT BEFORE USING INDEPENDENT PHYSICS");
             } else {
                 history.record(scene);
-                setStatus(scene.launchSelectedObject() ? "OBJECT TOSSED" : "TOSS FAILED");
+                if (action == Action::TogglePhysics)
+                    setStatus(scene.toggleSelectedPhysics() ? "PHYSICS ENABLED" : "PHYSICS DISABLED");
+                else if (action == Action::DropObject)
+                    setStatus(scene.dropSelectedObject() ? "DROPPED - GRAVITY ENABLED" : "DROP FAILED");
+                else
+                    setStatus(scene.launchSelectedObject() ? "OBJECT TOSSED" : "TOSS FAILED");
             }
             break;
         case Action::ResetPhysics:
