@@ -10,6 +10,11 @@ public:
     bool initialize(VkDevice device);
     VkShaderModule compileAndLoadShader(const std::string& shaderPath,
         VkShaderStageFlagBits stage);
+    // Creates a temporary module without changing the currently installed shader set.
+    VkShaderModule createShaderModule(const std::string& shaderPath,
+        VkShaderStageFlagBits stage);
+    // Adopts a complete replacement pair after its graphics pipeline is created successfully.
+    void adoptShaderModules(VkShaderModule vertexShader, VkShaderModule fragmentShader);
     VkPipelineLayout createPipelineLayout(
         const std::vector<VkDescriptorSetLayout>& descriptorSetLayouts,
         const VkPushConstantRange* pushConstantRange = nullptr);
