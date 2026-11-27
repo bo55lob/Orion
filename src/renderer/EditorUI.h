@@ -67,6 +67,11 @@ public:
         importAllRequested = false;
         return requested;
     }
+    bool consumeLoadRequest() {
+        const requested = loadRequested;
+        loadRequested = false;
+        return requested;
+    }
 
     void toggleVisibility() {
         if (!available) return;
@@ -449,6 +454,7 @@ private:
     size_t hierarchyFirst = 0;
     bool importRequested = false;
     bool importAllRequested = false;
+    bool loadRequested = false;
     std::string status = "READY";
     std::vector<Button> buttons;
     int stepMode = 1; // 0=fine, 1=normal, 2=large
@@ -884,8 +890,8 @@ private:
         case Action::Redo: setStatus(history.redo(scene) ? "REDO COMPLETE" : "NOTHING TO REDO"); break;
         case Action::Save: setStatus(scene.save("orion_scene.txt") ? "SCENE SAVED" : "SAVE FAILED"); break;
         case Action::Load:
-            history.record(scene);
-            setStatus(scene.load("orion_scene.txt") ? "SCENE LOADED" : "LOAD FAILED");
+            loadRequested = true;
+            setStatus("LOADING SCENE AND RESTORING ASSETS");
             break;
         case Action::ResetScene: history.record(scene); scene.reset(); setStatus("SCENE RESET"); break;
         case Action::ToggleAnimation:
