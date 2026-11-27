@@ -12,7 +12,7 @@ layout(push_constant) uniform TransformPushConstants {
 layout(location = 0) out vec3 vertexColor;
 layout(location = 1) out vec3 worldNormal;
 layout(location = 2) out vec3 worldPosition;
-layout(location = 3) out vec3 materialProperties;
+layout(location = 3) out vec4 materialProperties;
 layout(location = 4) out vec3 viewDirection;
 
 void main() {
