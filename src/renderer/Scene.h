@@ -99,6 +99,10 @@ public:
         if (selectedIndex >= objects.size()) selectedIndex = 1;
     }
 
+    void selectIndex(size_t index) {
+        if (index < objects.size()) selectedIndex = index;
+    }
+
     void moveSelected(Vec3 delta) {
         if (selectedIndex == 0 || selectedIndex >= objects.size()) return;
         SceneObject& object = objects[selectedIndex];
