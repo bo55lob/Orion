@@ -1,20 +1,24 @@
 # Third-Party Notices
 
-Orion's own original source code is licensed under the MIT License in `LICENSE`.
-Third-party components remain subject to their respective licences; the Orion MIT
+Orion's original source code and original sample assets are licensed under the
+MIT License in `LICENSE`, except where a file or component states otherwise.
+Third-party components remain subject to their respective licences; Orion's MIT
 licence does not replace or override those terms.
 
 ## Dear ImGui
 
-Orion includes the Dear ImGui SDL2 platform backend source at
-`src/third_party/imgui_impl_sdl2.cpp`. Dear ImGui is also used as a build
-dependency.
+Orion includes the Dear ImGui SDL2 platform backend source files:
+
+- `src/third_party/imgui_impl_sdl2.cpp`
+- `src/third_party/imgui_impl_sdl2.h`
+
+Dear ImGui is also used as a build dependency.
 
 - Project: https://github.com/ocornut/imgui
 - Licence: MIT
 - Copyright: Copyright (c) 2014-2026 Omar Cornut
 
-The MIT licence text applicable to this component is reproduced below.
+The MIT licence text applicable to Dear ImGui is reproduced below.
 
 The MIT License (MIT)
 
@@ -38,6 +42,24 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+## Vulkan-Headers
+
+Orion vendors the generated Khronos Vulkan API header at
+`src/vulkan/vulkan_core.h`. Its file header identifies the copyright holder
+and declares `SPDX-License-Identifier: Apache-2.0 OR MIT`.
+
+- Project: https://github.com/KhronosGroup/Vulkan-Headers
+- Copyright: Copyright 2015-2026 The Khronos Group Inc.
+- Licence: Apache-2.0 OR MIT (dual-licensed; see the SPDX identifier in the
+  header)
+- Upstream licence information:
+  https://github.com/KhronosGroup/Vulkan-Headers/blob/main/LICENSE.md
+
+When redistributing this header, preserve its copyright and SPDX notice and
+comply with one of the licences identified by that notice. The MIT option's
+required copyright and permission notice must be retained; the Apache-2.0
+option carries its own notice and conditions.
+
 ## SDL2
 
 SDL2 is a dependency used by Orion's build configuration and is obtained
@@ -54,8 +76,11 @@ copyright and licence notice and mark altered source versions appropriately.
 
 ## Other dependencies
 
-Orion's build configuration also uses the Vulkan SDK / Vulkan headers and
-libraries. Their applicable terms depend on the particular components and
-distribution used. Review the licences supplied with the SDK and any binaries
-you redistribute. This notice is not a claim that every transitive dependency
-or distributed binary has been exhaustively audited.
+Orion's build configuration uses the Vulkan SDK / Vulkan loader and vcpkg
+dependencies. Their applicable terms depend on the specific components and
+versions installed or distributed. Review the licences supplied with those
+components before redistributing binaries or SDK files.
+
+This notice covers the third-party material identified in the tracked source
+tree and build manifest. It is not a certification that every transitive
+dependency, generated binary, or externally supplied asset has been audited.
