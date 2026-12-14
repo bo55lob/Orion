@@ -71,3 +71,8 @@ Scene files are saved as `orion_scene.txt` in the program's current working dire
 ## Current limitations
 
 Orion is still under active development. Its physics are deliberately lightweight: collision uses approximate axis-aligned bounds, so rotated meshes and complex contact behavior are not physically accurate. The editor panels are dockable inside the primary application window; detached panels do not yet create independent operating-system windows, and the Scene viewport currently displays the main renderer rather than a separate render-to-texture view. Texture maps, shadow mapping, a general asset pipeline, and a full rigid-body solver remain future work. The current material workflow uses built-in colour presets and shader parameters rather than imported texture assets.
+
+
+## Licence
+
+Orion's original source code and original sample assets are licensed under the MIT License; see [LICENSE](LICENSE). Third-party components retain their own licences and notices; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The repository includes a Vulkan header under the dual Apache-2.0 OR MIT licence and the Dear ImGui SDL2 platform backend under MIT.
