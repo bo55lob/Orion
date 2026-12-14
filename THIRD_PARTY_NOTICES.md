@@ -12,7 +12,11 @@ Orion includes the Dear ImGui SDL2 platform backend source files:
 - `src/third_party/imgui_impl_sdl2.cpp`
 - `src/third_party/imgui_impl_sdl2.h`
 
-Dear ImGui is also used as a build dependency.
+Dear ImGui is also used as a build dependency. The current `vcpkg.json` manifest
+pins the package override to version `1.93.0`. The exact upstream revision of the
+vendored SDL2 backend files has not been independently established; verify that
+they match this package version before making a release. See
+`PROVENANCE_AND_DEPENDENCIES.md` for the audit and follow-up checklist.
 
 - Project: https://github.com/ocornut/imgui
 - Licence: MIT
@@ -107,6 +111,9 @@ dependencies. Their applicable terms depend on the specific components and
 versions installed or distributed. Review the licences supplied with those
 components before redistributing binaries or SDK files.
 
-This notice covers the third-party material identified in the tracked source
-tree and build manifest. It is not a certification that every transitive
-dependency, generated binary, or externally supplied asset has been audited.
+This notice records the third-party material identified in the current tracked
+source tree and build manifest. The provenance and dependency review in
+`PROVENANCE_AND_DEPENDENCIES.md` identifies items that still require owner
+confirmation or version verification. This notice is not a certification that
+every transitive dependency, generated binary, historical file, or externally
+supplied asset has been audited.
