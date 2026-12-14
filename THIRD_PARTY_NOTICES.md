@@ -9,7 +9,7 @@ Orion includes the Dear ImGui SDL2 platform backend:
 - `src/third_party/imgui_impl_sdl2.cpp`
 - `src/third_party/imgui_impl_sdl2.h`
 
-Dear ImGui is also installed as a build dependency. The `vcpkg.json` manifest pins the package override to version `1.93.0`. Check that the vendored backend files match that version when updating dependencies.
+The `vcpkg.json` manifest pins Dear ImGui version `1.93.0` and enables the `docking-experimental` feature, which selects upstream tag [`v1.93.0-docking`](https://github.com/ocornut/imgui/tree/v1.93.0-docking). The two vendored backend files match the files at that tag byte for byte.
 
 - Project: https://github.com/ocornut/imgui
 - Licence: MIT
@@ -40,7 +40,7 @@ SOFTWARE.
 ## Vulkan-Headers
 
 Orion includes the generated Khronos Vulkan API header at
-`src/vulkan/vulkan_core.h`. Its header declares `SPDX-License-Identifier: Apache-2.0 OR MIT`.
+`src/vulkan/vulkan_core.h`. It matches the upstream [v1.4.369 header](https://github.com/KhronosGroup/Vulkan-Headers/blob/v1.4.369/include/vulkan/vulkan_core.h) byte for byte. The header declares `SPDX-License-Identifier: Apache-2.0 OR MIT`.
 
 - Project: https://github.com/KhronosGroup/Vulkan-Headers
 - Copyright: Copyright 2015-2026 The Khronos Group Inc.
